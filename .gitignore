@@ -1,0 +1,29 @@
+# Compilação (Rust)
+target/
+
+# Programas prontos: o instalador vai na página de Releases do GitHub
+*.exe
+
+# Capturas de tela e PDFs/Excel de teste
+app/shots/
+
+# Bancos de dados e cópias locais (nunca subir dados reais da padaria)
+*.db
+*.db.novo
+*.db.problema-*
+copias/
+
+# Arquivos do ambiente de desenvolvimento (não fazem parte do programa)
+attachments/
+build-activity.log
+capture/
+checks/
+craft.json
+feed.json
+inbox/
+investigation.cany/
+pinned/
+questions.json
+reference/
+transcript.json
+usage.json

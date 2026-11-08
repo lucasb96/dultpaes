@@ -1,0 +1,196 @@
+# 02. Regras de negócio
+
+O que o programa faz em cada situação. Serve para conferir se o comportamento está certo e para quem for mudar o código saber o que não pode quebrar. Entre parênteses está onde a regra mora no código.
+
+[Voltar ao documento geral](README.md)
+
+---
+
+## 1. Valores, números e datas
+
+- **Dinheiro** é guardado em reais com casas decimais (`f64`) e arredondado a 2 casas a cada conta (`arred` em `modelo.rs`). Na tela aparece como `R$ 1.234,56` (`brl`).
+- **Quantidades por quilo** são arredondadas a 3 casas, ou seja, ao grama (`arred3`).
+- **Números digitados** aceitam vírgula ou ponto, com ou sem "R$" (`ler_num`): `12,50`, `R$ 3`, `1.234,5`.
+- **Peso digitado** (`ler_peso`):
+  - `0,350` ou `1,2` são lidos como quilos;
+  - números a partir de 30 sem unidade, como `350`, são lidos como gramas;
+  - `350 g` e `0,35 kg` também valem.
+- **Datas e horas** são as do relógio do computador, no horário local (`agora`, `hoje`).
+- **Números de registro:** produtos, vendas, clientes, encomendas, pagamentos, perdas, movimentos e usuários compartilham um contador único que só cresce (`Dados::novo_id`, gravado em `config.proximo_id`). Um número nunca é reaproveitado. A auditoria tem a sua própria numeração.
+
+## 2. Produtos e estoque
+
+- **Unidade:** cada produto é vendido por **unidade** (`Un`) ou por **quilo** (`Kg`).
+- **Controle de estoque:** é opcional por produto (`controla_estoque`). Sem controle (café, pão na chapa), a venda não mexe no estoque e o produto nunca fica "baixo".
+- **Estoque baixo:** produto ativo, com controle, e estoque ≤ estoque mínimo (`Produto::estoque_baixo`). Ele aparece no selo vermelho do topo, no número ao lado de "Produtos" e na etiqueta "Repor".
+- **Venda:** tira a quantidade do estoque, sem deixar negativo (`baixar_estoque`).
+- **Cancelar uma venda e entrada de produção:** somam ao estoque (`repor_estoque`).
+- **Custo** = 0 quer dizer "não informado". Sem custo, o produto fica fora da conta do lucro.
+- **Margem** = (preço − custo) ÷ preço.
+- **Custo histórico:** o custo do dia é guardado em cada item vendido (`ItemVenda.custo_unit`). Mudar o custo depois não altera o lucro das vendas passadas. Vendas muito antigas, sem custo guardado, usam o custo atual.
+- **Excluir produto:** o produto é marcado como inativo (`ativo = false`), não é apagado. Vendas antigas continuam mostrando o nome.
+- **Código de barras:** fica só com letras e números (`limpar_codigo`) e é procurado entre os produtos ativos (`produto_por_codigo`). Na busca, um texto só com números é tratado como código (`parece_codigo`).
+
+## 3. Categorias
+
+- A lista é editável pelo administrador em Ajustes (`categorias.rs`, `Dados::criar_categoria` e seguintes). Cada categoria tem **nome** e **cor** (uma das 12 cores claras da paleta).
+- **Nome:**
+  - os espaços extras são tirados;
+  - não pode ser vazio nem ter mais de 30 letras;
+  - não pode repetir outra categoria, sem contar maiúsculas e acentos ("pães" = "Pães").
+- **Renomear** muda também a categoria de todos os produtos que a usavam.
+- **Excluir** só funciona sem produtos ativos na categoria. Também não deixa excluir a última categoria. Produtos inativos que ainda tinham aquele nome passam para a primeira categoria da lista.
+- **A ordem da lista** define a ordem dos botões de filtro (Caixa e Produtos), da tabela de produtos e da janela de perdas.
+- **Produto novo** começa na primeira categoria da lista.
+- **Programa novo** começa com 6 categorias: Pães, Doces e bolos, Salgados, Bebidas, Frios e laticínios, Outros.
+
+## 4. Venda no caixa
+
+### 4.1 Total e desconto (`caixa.rs: total_carrinho`)
+
+- **Subtotal** = soma de (quantidade × preço) de cada item, arredondando cada item.
+- **Desconto em R$:** o valor digitado, limitado ao subtotal.
+- **Desconto em %:** subtotal × porcentagem ÷ 100, com a porcentagem limitada a 100.
+- **Total** = subtotal − desconto.
+
+### 4.2 Limite de desconto (`erro_desconto`)
+
+- Vale só para quem **não** é administrador.
+- O limite é `desconto_max_pct` (Ajustes → Desconto no caixa). Num programa novo é **10%**. 0 = sem limite.
+- A venda é bloqueada se o desconto passar de subtotal × limite ÷ 100.
+
+### 4.3 Formas de pagamento
+
+- As formas são **Dinheiro, Pix, Débito, Crédito e Fiado**.
+- **Uma forma:** o total inteiro vai nela.
+- **Dividido** (`partes` na venda):
+  - cada forma recebe um valor;
+  - a soma precisa ser **igual ao total**, com tolerância de 1 centavo;
+  - formas com 0 ou vazias são ignoradas;
+  - se sobrar uma forma só, a venda é gravada como pagamento simples.
+- Para os cálculos, toda venda é lida como uma lista de partes (`Venda::por_forma`, `Venda::valor_em`). Uma venda simples vira uma parte única com o total.
+
+### 4.4 Troco (`finalizar_venda`)
+
+- Só existe sobre a **parte em dinheiro**.
+- O valor recebido não pode ser menor que a parte em dinheiro.
+- A venda guarda `recebido = total + troco`. Sem valor digitado, `recebido = total`.
+
+### 4.5 Fiado na venda
+
+- Se houver parte em fiado, o cliente é obrigatório.
+- **Limite de crédito:**
+  - se o cliente tem limite e a parte em fiado é maior que o que ele ainda pode comprar (limite − saldo), a venda é **bloqueada** para quem não é administrador;
+  - o **administrador** consegue vender mesmo assim, e a auditoria anota "acima do limite".
+- **Só a parte em fiado** vai para o saldo devedor do cliente.
+
+### 4.6 Ao finalizar (nesta ordem)
+
+1. Valida desconto, partes, troco e fiado. Qualquer erro mostra um aviso e **nada é gravado**.
+2. Tira cada item do estoque e guarda o custo do dia no item.
+3. Soma a parte em fiado ao saldo do cliente.
+4. Registra a venda com o usuário que a fez e anota na auditoria (ação **Venda**).
+5. Grava no banco e limpa o caixa: desconto, pagamento, divisão e cliente.
+
+### 4.7 Cancelar venda (`telas.rs: cancelar_venda`)
+
+- A venda é marcada como cancelada (não é apagada) e continua aparecendo riscada.
+- Os itens voltam ao estoque e a **parte em fiado** sai do saldo do cliente.
+- A auditoria anota a ação **Venda cancelada**, com quem fez a venda original.
+- Hoje qualquer usuário pode cancelar. Uma sugestão para o futuro é exigir o administrador.
+
+## 5. Fiado
+
+- **Saldo devedor** (`Cliente.saldo`) é um valor acumulado que fica guardado:
+  - sobe com a parte em fiado das vendas;
+  - desce com os pagamentos e com o cancelamento de vendas fiado.
+- **Pagamento** (`receber_fiado`): o valor precisa ser maior que 0. Entra em `fiado_pagamentos` com a forma (Dinheiro, Pix, Débito ou Crédito).
+- **Limite de crédito** (`Cliente.limite`):
+  - 0 = sem limite;
+  - só o administrador muda, e cada mudança vai para a auditoria;
+  - "Pode comprar" = limite − saldo (nunca negativo) (`Cliente::disponivel`).
+- **Devendo desde** (`Dados::devendo_desde`):
+  1. Junta as compras fiado do cliente (só a parte em fiado de cada venda não cancelada), da mais antiga para a mais nova.
+  2. Soma tudo o que o cliente já pagou e usa esse valor para quitar as compras, começando pela mais antiga.
+  3. A primeira compra que não fica totalmente paga dá a data "devendo desde".
+  4. Sem saldo, ou sem histórico que explique o saldo, não há data.
+- **Atrasado:** "devendo desde" há mais de **30 dias** (`DIAS_FIADO_ATRASADO`).
+- **Remover cliente:** só com saldo zerado.
+- **Cobrança pelo WhatsApp:**
+  - a mensagem leva o primeiro nome, o nome da padaria, o saldo e a data "desde";
+  - sem telefone com DDD, a mensagem é copiada para colar;
+  - a cobrança é anotada na auditoria.
+
+## 6. Encomendas
+
+- **Valor** = soma dos itens + taxa de entrega.
+- **Itens** podem ser produtos do cadastro ou digitados à mão (`produto_id` vazio).
+- **Para anotar** é preciso: cliente, pelo menos um item, data `dd/mm/aaaa`, hora `hh:mm`, e quantidades e preços válidos.
+- **Sinal:** se informado ao anotar, vira um pagamento do tipo **Sinal** (`encomenda_pagamentos`).
+- **Receber o restante:**
+  - registra um pagamento do tipo **Restante** com o valor que falta (valor − já pago);
+  - marca a encomenda como totalmente paga;
+  - o valor entra no relatório **no dia em que foi recebido**.
+- **Situação:** Pendente → Em produção → Pronta → Entregue, ou Cancelada. "Em aberto" é qualquer situação, menos Entregue e Cancelada.
+- **Excluir** apaga a encomenda **e os pagamentos dela**: o sinal some dos relatórios.
+- **Encomendas não mexem no estoque.** A produção de encomenda é controlada pela agenda, não pela baixa de estoque.
+- **Produção do dia** (`producao_do_dia`):
+  - soma os itens das encomendas em aberto daquele dia;
+  - produtos do cadastro são juntados pelo número do produto, e itens digitados à mão pelo nome sem acento;
+  - a unidade é mantida.
+- **Encomendas antigas** (só com texto) viram um item digitado à mão quando são editadas.
+- **WhatsApp e PDF:** levam o resumo da encomenda, os valores, a entrega e o endereço. O PDF leva também o telefone e o endereço da padaria.
+
+## 7. Perdas e sobras
+
+- **Motivos:** Sobrou, Estragou ou venceu, Queimou ou caiu, Consumo da equipe.
+- **Ao lançar** (`registrar_perda`):
+  - a quantidade sai do estoque (se o produto controla estoque);
+  - o custo e o preço do dia ficam guardados na perda.
+- **Valor da perda:** pelo custo (se houver) e pelo preço de venda (quanto deixou de vender).
+- **Desfazer** (`desfazer_perda`): apaga a perda e devolve a quantidade ao estoque, se tinha tirado.
+
+## 8. Caixa (gaveta)
+
+- **Movimentos:**
+  - **Fundo de troco** (abertura);
+  - **Suprimento** (põe dinheiro);
+  - **Sangria** (tira dinheiro).
+- **Esperado na gaveta** = fundo + suprimentos − sangrias + vendas em dinheiro + fiado pago em dinheiro + encomendas pagas em dinheiro. As vendas entram só com a parte paga em dinheiro.
+- **Contado na gaveta:** a diferença aparece como "Caixa confere", "Sobra R$ X" ou "Falta R$ X". O contado não é gravado: serve só para a conferência na hora.
+
+## 9. Usuários e permissões
+
+| | Administrador | Caixa |
+| --- | --- | --- |
+| Caixa, Produtos, Encomendas, Fiado, Relatório | Sim | Sim |
+| Ajustes e Auditoria | Sim | Não (as abas não aparecem) |
+| Desconto acima do limite | Sim | Não |
+| Vender fiado acima do limite de crédito | Sim (fica anotado) | Não |
+| Mudar o limite de crédito | Sim | Não (só vê) |
+
+- **Usuário para entrar:** sem acento, sem espaço e em minúsculas ("Ana Paula" → `anapaula`) (`normalizar_login`). Não pode repetir entre os usuários ativos.
+- **Senha:** pelo menos 4 caracteres.
+- **Remover usuário:** o usuário é marcado como inativo. Ninguém remove a si mesmo, e sempre precisa haver pelo menos um administrador.
+- **Sair** limpa usuário e senha da tela de entrada. A venda em andamento no caixa continua.
+
+Mais detalhes em [05. Segurança e auditoria](05-seguranca-e-auditoria.md).
+
+## 10. Zerar e restaurar
+
+- **Zerar movimento** apaga vendas, pagamentos de fiado, encomendas e os pagamentos delas, movimentos de caixa e perdas. O saldo de todos os clientes volta a 0. Produtos (com o estoque), clientes, usuários e dados da padaria ficam.
+- **Zerar tudo** faz o mesmo e também apaga **produtos e clientes**.
+- **Os dois pedem:**
+  - a senha de um administrador;
+  - que a palavra ZERAR seja digitada;
+  - e fazem uma cópia de segurança antes. Se a cópia falhar, nada é apagado.
+- **Restaurar uma cópia:**
+  - troca os dados pelos da cópia, mas mantém os usuários, o código de recuperação e a auditoria atuais;
+  - o contador de números nunca volta para trás;
+  - pede a senha do administrador;
+  - guarda antes uma cópia da situação atual.
+
+## 11. Programa aberto duas vezes
+
+- Ao abrir, o programa reserva o arquivo `em-uso.trava` na pasta dos dados (`travar_uso`).
+- Se outra janela já está aberta, a nova janela fica **só para consulta**: mostra o aviso e não grava nada.

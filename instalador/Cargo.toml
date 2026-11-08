@@ -1,0 +1,16 @@
+[package]
+name = "instalar-dultpaes"
+version = "0.1.0"
+edition = "2021"
+description = "Instalador do DultPães: copia o programa, cria os atalhos e permite desinstalar"
+
+[[bin]]
+name = "instalar-dultpaes"
+path = "src/main.rs"
+
+# Sem dependências: usa só o Windows (caixas de mensagem, PowerShell e reg.exe).
+[dependencies]
+
+[profile.release]
+opt-level = "s"
+strip = true
