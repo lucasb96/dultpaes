@@ -72,8 +72,8 @@ Para quem usa o DultPães no balcão e para o administrador. As telas de **Ajust
 - O **lucro e a margem** aparecem embaixo do custo, enquanto você digita.
 - **Novo** limpa o formulário para cadastrar outro produto. **Excluir** tira o produto da venda (o histórico das vendas antigas continua).
 - **Buscar nome ou bipar código:** filtra a lista. Com o leitor, **Enter** abre o produto daquele código ou, se o código for novo, começa o cadastro já com ele.
-- **Só estoque baixo:** mostra só o que precisa repor (selo vermelho **Repor**).
-- **Categorias:** os botões acima da tabela filtram por categoria.
+- **Nome pela internet:** ao começar o cadastro de um código de barras novo, o programa procura o nome no **Open Food Facts** (base gratuita de alimentos) e preenche sozinho. Confira o nome e informe o preço. Se não achar, ou se estiver sem internet, é só digitar. O botão **Buscar nome na internet**, embaixo do código, faz a busca de novo.
+- **Categorias e Só estoque baixo:** os botões acima da tabela filtram por categoria; **Só estoque baixo** mostra só o que precisa repor (selo vermelho **Repor**).
 - **Entrada de estoque / produção:** com o produto aberto, digite a quantidade que saiu do forno ou chegou do fornecedor e clique em **Lançar entrada**.
 - **Perdas e sobras:** abre uma janela para lançar o que saiu do estoque sem ser vendido.
   1. Escolha o motivo: Sobrou, Estragou ou venceu, Queimou ou caiu, Consumo da equipe.
@@ -81,6 +81,14 @@ Para quem usa o DultPães no balcão e para o administrador. As telas de **Ajust
   3. Clique em **Registrar perdas**.
 
   Embaixo ficam as perdas lançadas hoje, com **Desfazer** para corrigir enganos.
+- **Importar nota:** cadastra e dá entrada no estoque a partir do **XML da nota fiscal (NF-e)** do fornecedor (o arquivo que vem por e-mail ou que se baixa no portal do fornecedor).
+  1. Clique em **Importar nota** e escolha o arquivo `.xml`.
+  2. Confira os itens. Cada um já vem ligado a um produto seu quando o código de barras ou o nome batem; os outros aparecem como **Cadastrar como novo**, com nome, categoria e custo preenchidos.
+  3. Se um item é um produto que você já tem com outro nome ("REFRIG COLA 2L" = "Refrigerante 2L"), escolha-o na coluna **No DultPães**. Se ele ainda não tinha código, passa a ter o da nota.
+  4. Informe o **preço de venda** dos novos, ou use **Sugerir preços** (custo + a margem, arredondado para cima de 10 em 10 centavos).
+  5. Clique em **Importar**.
+
+  O custo de cada item já inclui desconto, frete, IPI e ST da nota. Quando a nota vem em caixas, o programa usa a quantidade de unidades, se a nota informar; se não, corrija a **Entrada** e o **Custo un.** antes de importar. Desmarque um item para pular. Se a mesma nota for aberta de novo, aparece um aviso em vermelho (importar outra vez soma o estoque de novo).
 
 Itens feitos na hora (café, pão na chapa) podem ficar **sem controle de estoque**: são vendidos sem contagem.
 

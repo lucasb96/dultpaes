@@ -307,7 +307,7 @@ impl App {
                         }
                         ui.end_row();
                         ui.label("Código");
-                        ui.add(
+                        let r = ui.add(
                             egui::TextEdit::singleline(&mut self.form_prod.codigo).margin(MARGEM_CAMPO)
                                 .hint_text("bipe ou digite (opcional)")
                                 .desired_width(200.0),
@@ -317,7 +317,40 @@ impl App {
                              Para itens sem código (pães, salgados), pode criar um código curto, \
                              como 10, para digitar no caixa.",
                         );
+                        // Produto novo com código de barras: Enter (ou o leitor) busca o nome.
+                        let cod = limpar_codigo(&self.form_prod.codigo);
+                        let pode_buscar = self.prod_sel.is_none() && crate::nfe::gtin_valido(&cod);
+                        if pode_buscar
+                            && r.lost_focus()
+                            && ui.input(|i| i.key_pressed(egui::Key::Enter))
+                            && self.form_prod.nome.trim().is_empty()
+                        {
+                            self.buscar_na_internet(&cod);
+                        }
                         ui.end_row();
+                        if self.consulta.is_some() {
+                            ui.label("");
+                            ui.horizontal(|ui| {
+                                ui.spinner();
+                                ui.label(
+                                    RichText::new("Buscando o nome na internet…").color(CINZA).size(12.5),
+                                );
+                            });
+                            ui.end_row();
+                        } else if pode_buscar {
+                            ui.label("");
+                            if ui
+                                .small_button("Buscar nome na internet")
+                                .on_hover_text(
+                                    "Procura este código de barras no Open Food Facts \
+                                     (base gratuita de produtos alimentícios)",
+                                )
+                                .clicked()
+                            {
+                                self.buscar_na_internet(&cod);
+                            }
+                            ui.end_row();
+                        }
                         ui.label("Categoria");
                         egui::ComboBox::from_id_salt("cat_prod")
                             .selected_text(self.form_prod.categoria.clone())
@@ -540,8 +573,16 @@ impl App {
                     if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                         enter_busca = true;
                     }
-                    ui.checkbox(&mut self.so_baixo, "Só estoque baixo");
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui
+                            .add(botao_cor("Importar nota", AZUL))
+                            .on_hover_text(
+                                "Abra o XML da nota fiscal do fornecedor: cadastra os produtos novos                                  e dá entrada no estoque dos que já existem, com o custo da nota",
+                            )
+                            .clicked()
+                        {
+                            self.escolher_xml();
+                        }
                         if ui
                             .add(botao_cor("Perdas e sobras", MARROM_CLARO))
                             .on_hover_text(
@@ -568,6 +609,8 @@ impl App {
                             self.cat_prod = Some(c);
                         }
                     }
+                    ui.add_space(12.0);
+                    ui.checkbox(&mut self.so_baixo, "Só estoque baixo");
                 });
                 ui.label(
                     RichText::new(
@@ -591,6 +634,7 @@ impl App {
                                 format!("Código {codigo} novo: preencha o nome e o preço e salve."),
                                 true,
                             );
+                            self.buscar_na_internet(&codigo);
                         }
                     }
                     self.busca_prod.clear();

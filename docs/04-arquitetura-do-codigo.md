@@ -22,6 +22,7 @@ Um programa Rust com interface **egui** (redesenhada a cada quadro). Ele guarda 
 | `encomendas.rs` | ~1.040 | Tela de encomendas: formulário, cartões, receber, PDF, WhatsApp |
 | `agenda.rs` | ~390 | Agenda de encomendas (semana/mês) com a produção do dia |
 | `perdas.rs` | ~330 | Janela de perdas e sobras |
+| `nfe.rs` | ~980 | Importar a NF-e do fornecedor: leitura do XML (`ler_nfe`), ligação com os produtos (`preparar`), conferência e gravação (`importar`), janela; nome de código novo pelo Open Food Facts (`buscar_na_internet`, numa thread) |
 | `relatorio.rs` | ~2.010 | Cálculo do relatório (`Resumo`), PDF do relatório e da encomenda, planilha Excel, períodos e comparação |
 | `usuarios.rs` | ~1.000 | Tela de entrada, primeiro acesso, recuperação de senha, aviso de Caps Lock, cartão de usuários e "Zerar dados" |
 | `auditoria.rs` | ~540 | Tela de auditoria (filtros, Excel) e "Restaurar uma cópia" |
@@ -100,6 +101,7 @@ Outras opções (só para capturas e testes):
 | `--calendario` | Abre o calendário do relatório |
 | `--agenda semana\|mes` | Encomendas na agenda |
 | `--perdas` | Abre a janela de perdas |
+| `--nfe <arquivo.xml>` | Abre a importação dessa nota fiscal |
 | `--por-lucro` | Mais vendidos ordenados por lucro |
 | `--entrar` / `--entrar criar` | Mostra a tela de entrada / primeiro acesso |
 | `--rolar <px>` | Rola Ajustes (e lista as cópias) |
@@ -163,7 +165,7 @@ cd app
 cargo test --release
 ```
 
-São **21 testes**, a maioria em `modelo.rs`:
+São **24 testes**, a maioria em `modelo.rs`, mais um que consulta a internet de verdade e só roda com `cargo test --release -- --ignored`:
 
 - leitura de números, pesos e moeda;
 - código de barras, link do WhatsApp, produção do dia das encomendas;
@@ -172,7 +174,9 @@ São **21 testes**, a maioria em `modelo.rs`:
 - zerar e restaurar;
 - perdas;
 - categorias;
-- pagamento dividido, limite de crédito e "devendo desde".
+- pagamento dividido, limite de crédito e "devendo desde";
+- nota fiscal: leitura do XML, código de barras (dígito verificador), custo com desconto e impostos, importação (cadastra, dá entrada, recusa sem mudar nada, avisa nota repetida);
+- nome montado a partir da resposta do Open Food Facts.
 
 O instalador tem mais **3 testes** (`cd instalador && cargo test --release`), entre eles a criação real de um atalho com acento numa pasta temporária.
 
@@ -190,5 +194,7 @@ Os testes usam pastas temporárias (`pasta_teste`) e nunca tocam nos dados reais
 | `rust_xlsxwriter` | Planilhas Excel |
 | `rfd` | Janela "Salvar como" do Windows |
 | `image` | Salvar as capturas de tela em PNG |
+| `roxmltree` | Ler o XML da NF-e |
+| `ureq` (native-tls) | Consultar o Open Food Facts (HTTPS pelo próprio Windows) |
 
 O PDF é gerado pelo próprio código (`relatorio.rs`), sem biblioteca.

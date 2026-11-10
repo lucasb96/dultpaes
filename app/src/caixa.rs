@@ -470,8 +470,9 @@ impl App {
                     self.cod_desconhecido = None;
                     self.aba = Aba::Produtos;
                     self.carregar_form_produto(None);
-                    self.form_prod.codigo = c;
+                    self.form_prod.codigo = c.clone();
                     self.focar_nome_prod = true;
+                    self.buscar_na_internet(&c);
                 }
                 egui::ScrollArea::vertical()
                     .id_salt("grade")

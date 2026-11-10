@@ -9,6 +9,7 @@ mod icone_desenho;
 mod agenda;
 mod auditoria;
 mod modelo;
+mod nfe;
 mod perdas;
 mod relatorio;
 mod telas;
@@ -192,6 +193,10 @@ pub struct App {
     pub focar_nome_prod: bool,
     /// Código bipado no caixa que não está cadastrado (oferece cadastrar).
     pub cod_desconhecido: Option<String>,
+    /// Nota fiscal (XML) aberta para importar.
+    pub importacao: Option<nfe::Importacao>,
+    /// Busca do nome de um código no Open Food Facts em andamento.
+    pub consulta: Option<nfe::Consulta>,
 
     // Encomendas
     pub form_enc: FormEncomenda,
@@ -339,6 +344,8 @@ impl App {
             desc_max_txt: None,
             focar_nome_prod: false,
             cod_desconhecido: None,
+            importacao: None,
+            consulta: None,
             form_enc: FormEncomenda::nova(),
             filtro_enc: FiltroEnc::Abertas,
             enc_editando: None,
@@ -853,6 +860,10 @@ impl eframe::App for App {
         if self.perdas_aberta {
             self.janela_perdas(ctx);
         }
+        if self.importacao.is_some() {
+            self.janela_importacao(ctx);
+        }
+        self.conferir_consulta(ctx);
         self.mostrar_aviso(ctx);
     }
 }
@@ -1393,6 +1404,17 @@ fn main() -> eframe::Result<()> {
                 app.perdas_aberta = true;
                 if let Some(p) = app.dados.produtos.iter().find(|p| p.nome == "Baguete") {
                     app.perdas_qtd.insert(p.id, "2".into());
+                }
+            }
+            // --nfe <arquivo.xml>: abre a importação dessa nota fiscal (capturas)
+            if let Some(arq) = args
+                .iter()
+                .position(|a| a == "--nfe")
+                .and_then(|i| args.get(i + 1))
+            {
+                let texto = std::fs::read_to_string(arq).unwrap_or_default();
+                if let Ok(nota) = nfe::ler_nfe(&texto) {
+                    app.importacao = Some(app.preparar_importacao(nota));
                 }
             }
             // --dividir: caixa com o pagamento dividido (capturas)

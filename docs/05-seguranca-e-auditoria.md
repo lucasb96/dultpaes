@@ -74,6 +74,7 @@ Tudo o que muda dados é anotado em `auditoria`: data e hora, usuário (o nome *
 | **Produto** | Criar, alterar, excluir produto | "Alterou Pão francês: preço R$ 16,50 para R$ 16,90" |
 | **Estoque** | Entrada de produção | "Entrada de 40 un em Pão de queijo (estoque agora 69)" |
 | **Perda** | Lançar ou desfazer perdas | "Lançou perdas (sobrou): 0,8 kg Pão francês" |
+| **Nota fiscal** | Importar o XML da NF-e do fornecedor | "Importou a NF-e nº 1234 de Distribuidora Exemplo (chave 3526…). Cadastrou: …. Entrada em: Leite integral 1L +24 un" |
 | **Encomenda** | Anotar, alterar, mudar a situação, receber, excluir | "Encomenda nº 34 de Juliana: Pendente para Em produção" |
 | **Fiado** | Cadastrar ou remover cliente, receber, mudar o limite, cobrar pelo WhatsApp | "Limite de crédito de Dona Maria: sem limite para R$ 100,00" |
 | **Caixa** | Fundo de troco, suprimento, sangria | "Fundo de troco: R$ 100,00 (Troco do dia)" |

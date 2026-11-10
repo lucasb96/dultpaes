@@ -1,6 +1,6 @@
 [package]
 name = "padaria"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "DultPães -caixa, estoque, encomendas e fiado para padarias"
 
@@ -19,6 +19,8 @@ rfd = "0.17.2"
 rusqlite = { version = "0.41.1", features = ["bundled"] }
 argon2 = "0.6.0"
 getrandom = "0.4"
+roxmltree = "0.21.2"
+ureq = { version = "3.5.1", default-features = false, features = ["native-tls", "gzip"] }
 
 [profile.release]
 opt-level = 2
