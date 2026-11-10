@@ -81,6 +81,7 @@ Para quem usa o DultPães no balcão e para o administrador. As telas de **Ajust
   3. Clique em **Registrar perdas**.
 
   Embaixo ficam as perdas lançadas hoje, com **Desfazer** para corrigir enganos.
+
 - **Importar nota:** cadastra e dá entrada no estoque a partir do **XML da nota fiscal (NF-e)** do fornecedor (o arquivo que vem por e-mail ou que se baixa no portal do fornecedor).
   1. Clique em **Importar nota** e escolha o arquivo `.xml`.
   2. Confira os itens. Cada um já vem ligado a um produto seu quando o código de barras ou o nome batem; os outros aparecem como **Cadastrar como novo**, com nome, categoria e custo preenchidos.

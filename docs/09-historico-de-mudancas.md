@@ -8,6 +8,13 @@ O que mudou em cada etapa, da mais recente para a mais antiga. Ao entregar uma v
 
 ## 09/11/2026: versão 0.2.0, importar nota fiscal e nome pela internet
 
+- Documentação atualizada:
+  - regras da importação e da busca do nome ([02](02-regras-de-negocio.md#12-nota-fiscal-do-fornecedor-e-nome-pela-internet));
+  - onde a importação grava e a consulta de notas importadas ([03](03-banco-de-dados.md#importação-de-nota-fiscal));
+  - o que é enviado para a internet ([05](05-seguranca-e-auditoria.md#acesso-à-internet));
+  - tarefas em segundo plano ([04](04-arquitetura-do-codigo.md#tarefas-em-segundo-plano));
+  - os dois READMEs.
+
 - **Produtos → Importar nota:** lê o XML da NF-e do fornecedor, liga os itens aos produtos existentes (pelo código de barras ou pelo nome), cadastra os novos e dá entrada no estoque, com o custo da nota (desconto, frete, IPI e ST rateados). Usa o código e a quantidade da unidade quando a nota vem em caixas. Avisa se a nota já foi importada.
   - Auditoria: assunto novo **Nota fiscal**, com a chave da nota.
 - **Código de barras novo:** o nome é buscado no **Open Food Facts** e preenchido sozinho (também ao cadastrar pelo caixa).

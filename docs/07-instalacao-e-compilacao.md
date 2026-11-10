@@ -11,7 +11,8 @@ A primeira parte é para quem instala o programa na padaria. A segunda, para que
 ### Requisitos
 
 - Windows 10 ou 11, 64 bits.
-- Não precisa de internet nem de senha de administrador do Windows: tudo fica na conta do usuário.
+- Não precisa de senha de administrador do Windows: tudo fica na conta do usuário.
+- A internet é **opcional**. Só é usada para sugerir o nome de um produto novo pelo código de barras (ver [05](05-seguranca-e-auditoria.md#acesso-à-internet)).
 - Tela de pelo menos 1100 × 640. O programa abre maximizado.
 
 ### Instalar
@@ -56,11 +57,11 @@ cd app
 cargo build --release
 ```
 
-O resultado fica em `app\target\release\padaria.exe` (cerca de 17 MB, sem informações de depuração).
+O resultado fica em `app\target\release\padaria.exe` (cerca de 18 MB, sem informações de depuração).
 
 - A versão de testes (`cargo build`) fica em `app\target\debug\` e é mais lenta. **Use sempre a release na padaria.**
 - O `build.rs` desenha o ícone (`icone_desenho.rs`), salva em `app\assets\dultpaes.ico` e grava o ícone e a versão dentro do `.exe`.
-- A **versão** do programa é a de `app\Cargo.toml` (`version = "0.1.0"`). Aumente a cada versão entregue: ela aparece em "Aplicativos instalados".
+- A **versão** do programa é a de `app\Cargo.toml` (hoje, `version = "0.2.0"`). Aumente a cada versão entregue: ela aparece em "Aplicativos instalados".
 
 ### Rodar os testes
 

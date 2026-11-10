@@ -1,6 +1,6 @@
 # DultPães: Caixa e Gestão
 
-Programa para Windows que cuida do dia a dia de uma padaria: vendas no balcão, produtos e estoque, encomendas, fiado, caixa, relatórios, usuários e auditoria. Funciona sem internet. Os dados ficam num banco SQLite no próprio computador.
+Programa para Windows que cuida do dia a dia de uma padaria: vendas no balcão, produtos e estoque, encomendas, fiado, caixa, relatórios, usuários e auditoria. Funciona sem internet (a internet só é usada, se houver, para buscar o nome de um produto pelo código de barras). Os dados ficam num banco SQLite no próprio computador.
 
 ![Caixa](docs/imagens/caixa.png)
 
@@ -11,7 +11,10 @@ Programa para Windows que cuida do dia a dia de uma padaria: vendas no balcão, 
   - desconto em R$ ou %, com limite para quem não é administrador;
   - pagamento numa forma ou dividido (dinheiro, Pix, débito, crédito, fiado), com troco;
   - F2 para finalizar.
-- **Produtos:** preço, custo e margem, estoque mínimo, categorias com cores, entrada de produção, perdas e sobras.
+- **Produtos:**
+  - preço, custo e margem, estoque mínimo, categorias com cores, entrada de produção, perdas e sobras;
+  - **importar a nota fiscal (XML da NF-e) do fornecedor:** cadastra os produtos e dá entrada no estoque com o custo da nota;
+  - nome de produto novo buscado pelo código de barras no Open Food Facts.
 - **Encomendas:** itens, sinal, taxa de entrega, situação, agenda de produção, PDF e WhatsApp para o cliente.
 - **Fiado:** contas de clientes, limite de crédito, contas atrasadas, cobrança pelo WhatsApp.
 - **Relatório:**
@@ -23,7 +26,7 @@ Programa para Windows que cuida do dia a dia de uma padaria: vendas no balcão, 
 - **Dados:** gravação segura (transações), cópias automáticas diárias, restaurar cópias, recuperação de banco danificado.
 
 | | |
-|---|---|
+| --- | --- |
 | ![Entrada](docs/imagens/entrada.png) | ![Encomendas](docs/imagens/encomendas.png) |
 | ![Fiado](docs/imagens/fiado.png) | ![Relatório](docs/imagens/relatorio.png) |
 
@@ -49,7 +52,7 @@ cargo build --release          # instalador com o programa dentro
 Toda a documentação está em [`docs/`](docs/README.md):
 
 | | |
-|---|---|
+| --- | --- |
 | [Manual do usuário](docs/01-manual-do-usuario.md) | [Regras de negócio](docs/02-regras-de-negocio.md) |
 | [Banco de dados](docs/03-banco-de-dados.md) | [Arquitetura do código](docs/04-arquitetura-do-codigo.md) |
 | [Segurança e auditoria](docs/05-seguranca-e-auditoria.md) | [Backup e recuperação](docs/06-backup-e-recuperacao.md) |

@@ -73,6 +73,18 @@ sequenceDiagram
 2. Depois do desenho, aplica a ação: valida, altera `Dados`, chama `self.auditar(...)`, `self.salvar()` e `self.avisar(msg, ok)`.
 3. Em caso de erro, `avisar(..., false)` mostra o aviso vermelho e **nada é alterado**. Valide tudo antes de mexer em `Dados`.
 
+### Tarefas em segundo plano
+
+A interface nunca pode esperar a internet. A consulta ao Open Food Facts (`nfe.rs`) funciona assim:
+
+1. `buscar_na_internet` abre uma *thread* que faz a consulta e manda o resultado por um canal (`std::sync::mpsc`).
+2. O canal fica guardado em `App.consulta`.
+3. A cada quadro, `conferir_consulta` olha o canal sem esperar (`try_recv`):
+   - sem resposta ainda, pede para redesenhar daqui a 150 ms;
+   - com resposta, aplica o nome só se o formulário ainda for o do mesmo produto novo.
+
+Siga o mesmo padrão para qualquer outra tarefa demorada (rede, arquivos grandes).
+
 ### Gravação
 `banco::salvar` (chamado por `App::salvar`):
 

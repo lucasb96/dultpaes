@@ -30,6 +30,7 @@ O que o programa faz em cada situação. Serve para conferir se o comportamento 
 - **Custo histórico:** o custo do dia é guardado em cada item vendido (`ItemVenda.custo_unit`). Mudar o custo depois não altera o lucro das vendas passadas. Vendas muito antigas, sem custo guardado, usam o custo atual.
 - **Excluir produto:** o produto é marcado como inativo (`ativo = false`), não é apagado. Vendas antigas continuam mostrando o nome.
 - **Código de barras:** fica só com letras e números (`limpar_codigo`) e é procurado entre os produtos ativos (`produto_por_codigo`). Na busca, um texto só com números é tratado como código (`parece_codigo`).
+- **Entrada pela nota fiscal e nome pela internet:** ver a [seção 12](#12-nota-fiscal-do-fornecedor-e-nome-pela-internet).
 
 ## 3. Categorias
 
@@ -194,3 +195,69 @@ Mais detalhes em [05. Segurança e auditoria](05-seguranca-e-auditoria.md).
 
 - Ao abrir, o programa reserva o arquivo `em-uso.trava` na pasta dos dados (`travar_uso`).
 - Se outra janela já está aberta, a nova janela fica **só para consulta**: mostra o aviso e não grava nada.
+
+## 12. Nota fiscal do fornecedor e nome pela internet
+
+O código está em `app/src/nfe.rs`.
+
+### 12.1 Leitura do XML (`ler_nfe`)
+
+- Aceita o XML da **NF-e** (com ou sem o envelope `nfeProc`). Se o arquivo não for XML, não for uma NF-e ou não tiver produtos, aparece um aviso e nada muda.
+- **Da nota** são lidos:
+  - chave de acesso (atributo `Id`, sem o "NFe");
+  - número (`nNF`);
+  - data de emissão;
+  - fornecedor (nome fantasia `xFant` ou, se não houver, a razão social `xNome`);
+  - total (`vNF`).
+- **De cada item** (`det/prod`) são lidos a descrição, o código do fornecedor, o NCM, a unidade e a quantidade.
+- **Código de barras e quantidade:** a nota pode vir em caixas, com o código da caixa. Por isso o programa escolhe, nesta ordem:
+  1. o código da **unidade tributável** (`cEANTrib`), com a quantidade e a unidade dela (`qTrib`, `uTrib`), se o código for válido;
+  2. senão, o código comercial (`cEAN`), com `qCom` e `uCom`;
+  3. senão (por exemplo, "SEM GTIN"), sem código, com `qCom` e `uCom`.
+- **Código válido** (`gtin_valido`): 8, 12, 13 ou 14 dígitos, com o dígito verificador certo.
+- **Por quilo:** o item é vendido por quilo quando a unidade é `KG`, `KGS` ou `QUILO`.
+- **Custo de uma unidade** = (valor dos produtos − desconto + frete + seguro + outras despesas + IPI + ICMS-ST) ÷ quantidade. Os campos são `vProd`, `vDesc`, `vFrete`, `vSeg`, `vOutro`, `vIPI`, `vICMSST`.
+- **Nome sugerido** (`nome_bonito`): a descrição da nota com só a primeira letra maiúscula em cada palavra. Palavras com números ficam como estão ("REFRIG COLA 2L PET" vira "Refrig Cola 2L Pet").
+
+### 12.2 Ligação com os produtos (`preparar`)
+
+- **Cada item é ligado** a um produto ativo que tenha o **mesmo código de barras** ou, se não houver, o **mesmo nome** (sem contar maiúsculas e acentos).
+- **Itens sem ligação** viram **Cadastrar como novo**, na categoria **Outros** (ou na primeira categoria, se "Outros" não existir).
+- **Margem sugerida:** começa em 50%. "Sugerir preços" preenche só os **produtos novos ainda sem preço** e com custo: custo × (1 + margem ÷ 100), arredondado para cima de 10 em 10 centavos.
+- **Nota repetida:** se a **chave de acesso** já aparece num registro "Nota fiscal" da auditoria, a janela mostra quando ela foi importada. Mesmo assim, deixa importar de novo, porque pode ser intencional. Importar de novo soma o estoque outra vez.
+
+### 12.3 Importar (`importar`)
+
+**Primeiro, tudo é conferido.** Se qualquer item tiver problema, aparece o aviso e **nada é alterado**:
+
+- quantidade, custo e preço precisam ser números válidos;
+- produto novo precisa de nome e de preço de venda;
+- o nome de um produto novo não pode ser igual ao de um produto que já existe, nem ao de outro item novo da mesma nota;
+- um código de barras não pode pertencer a outro produto, nem aparecer duas vezes na nota para produtos diferentes;
+- pelo menos um item precisa estar marcado.
+
+**Depois, a nota é aplicada:**
+
+- **Produto que já existe:**
+  - soma a quantidade ao estoque;
+  - troca o custo pelo da nota, se "atualizar o custo" estiver marcado (vem marcado);
+  - troca o preço, se ele foi mudado na janela;
+  - ganha o código da nota, se ainda não tinha código.
+- **Produto novo:** é cadastrado com o nome, a categoria, a unidade, o preço, o custo, o código e o estoque da nota. Ele controla estoque e começa com estoque mínimo 0.
+- **Auditoria:** fica um registro com o assunto **Nota fiscal**, com o número, o fornecedor, a **chave**, os produtos cadastrados e as entradas. É esse registro que permite avisar quando a mesma nota é aberta de novo.
+- A importação **não cria vendas nem pagamentos**. Ela mexe só em produtos e estoque, então não aparece no faturamento do relatório.
+
+### 12.4 Nome pela internet (`buscar_na_internet`)
+
+- **Quando busca:** ao começar o cadastro de um **código de barras novo**, seja pela tela Produtos ou pelo aviso "código não cadastrado" do caixa. A busca também roda pelo botão **Buscar nome na internet**.
+- **Só para códigos válidos**, e nunca no modo de demonstração.
+- **Como consulta:** `https://world.openfoodfacts.org/api/v2/product/<código>.json`, em segundo plano. A tela não trava. O limite é de **10 segundos**.
+- **Nome montado** (`nome_off`):
+  - o nome em português (`product_name_pt`) ou, na falta dele, o nome geral ou a descrição genérica;
+  - mais a primeira marca, se ela ainda não estiver no nome;
+  - mais a quantidade da embalagem (o sinal ℮ é tirado), se ainda não estiver no nome.
+- **Só preenche o nome** se o formulário ainda for o do mesmo produto novo e se o nome estiver vazio. O que a pessoa já digitou nunca é apagado.
+- **Respostas:**
+  - achou: "Encontrado na internet: ..." (confira o nome e informe o preço);
+  - não achou: aviso para preencher à mão;
+  - sem internet ou erro: aviso para preencher à mão. Nada mais muda.

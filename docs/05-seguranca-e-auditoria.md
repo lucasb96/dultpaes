@@ -85,6 +85,21 @@ Tudo o que muda dados é anotado em `auditoria`: data e hora, usuário (o nome *
 
 Na tela **Auditoria** dá para filtrar por período, usuário, ação e texto, e exportar para Excel.
 
+## Acesso à internet
+
+O DultPães funciona **sem internet**. A internet é usada para uma única coisa: **buscar o nome de um produto novo pelo código de barras** no [Open Food Facts](https://world.openfoodfacts.org), uma base de dados gratuita e aberta de alimentos.
+
+| | |
+| --- | --- |
+| **Quando** | Ao começar o cadastro de um código de barras novo (tela Produtos ou aviso do caixa), ou pelo botão "Buscar nome na internet" |
+| **O que é enviado** | Só o **código de barras** do produto, numa consulta HTTPS a `world.openfoodfacts.org` |
+| **Identificação** | O programa se apresenta como `DultPaes/<versão> (app de padaria)`. Não envia nome da padaria, usuário, e-mail, valores, vendas nem clientes. |
+| **O que volta** | Nome, marca e quantidade da embalagem. Servem só para **sugerir** o nome no formulário. |
+| **Sem internet** | A consulta desiste em até 10 segundos e mostra "Não deu para consultar a internet agora". Nada mais muda. |
+| **Segurança da conexão** | HTTPS com os certificados do próprio Windows |
+
+Os dados da padaria nunca saem do computador por esse caminho. O XML de notas fiscais é lido do disco e **não é enviado** a lugar nenhum.
+
 ## Limites conhecidos (para decidir no futuro)
 
 | Ponto | Situação atual | Sugestão |

@@ -249,6 +249,17 @@ A auditoria **só cresce**: o programa nunca apaga nem altera linhas dela, nem a
 
 ---
 
+## Importação de nota fiscal
+
+A importação da NF-e (versão 0.2.0) **não criou tabelas nem colunas**:
+
+- **Produtos novos** entram em `produtos`. As entradas somam em `produtos.estoque`. O custo da nota vai para `produtos.custo`, se a opção estiver marcada, e o código da nota vai para `produtos.codigo`, se o produto ainda não tinha código.
+- **O registro da importação** fica em `auditoria`, com `acao = 'Nota fiscal'`. O `detalhe` contém a **chave de acesso** da nota, e é por ele que o programa avisa quando a mesma nota é aberta de novo.
+
+> Por isso, os registros "Nota fiscal" da auditoria têm uma função além do histórico: sem eles, o aviso de nota repetida deixa de funcionar.
+
+O XML da nota **não é guardado**. Guarde os arquivos `.xml` dos fornecedores, que são documentos fiscais.
+
 ## Mudanças de esquema (migrações)
 
 Ao abrir o banco, `atualizar_esquema`:
@@ -332,6 +343,15 @@ SELECT quando, usuario, acao, detalhe
 FROM auditoria
 WHERE date(quando) = date('now', 'localtime')
 ORDER BY quando;
+```
+
+**Notas fiscais importadas:**
+
+```sql
+SELECT quando, usuario, detalhe
+FROM auditoria
+WHERE acao = 'Nota fiscal'
+ORDER BY quando DESC;
 ```
 
 **Produtos para repor:**
