@@ -61,7 +61,7 @@ O resultado fica em `app\target\release\padaria.exe` (cerca de 19 MB, sem inform
 
 - A versão de testes (`cargo build`) fica em `app\target\debug\` e é mais lenta. **Use sempre a release na padaria.**
 - O `build.rs` desenha o ícone (`icone_desenho.rs`), salva em `app\assets\dultpaes.ico` e grava o ícone e a versão dentro do `.exe`.
-- A **versão** do programa é a de `app\Cargo.toml` (hoje, `version = "0.3.0"`). Aumente a cada versão entregue: ela aparece em "Aplicativos instalados".
+- A **versão** do programa é a de `app\Cargo.toml` (hoje, `version = "0.3.1"`). Aumente a cada versão entregue: ela aparece em "Aplicativos instalados" e no título da janela do programa.
 
 ### Rodar os testes
 

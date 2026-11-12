@@ -6,6 +6,10 @@ O que mudou em cada etapa, da mais recente para a mais antiga. Ao entregar uma v
 
 ---
 
+## 12/11/2026: versão 0.3.1, versão no título da janela
+
+- O título da janela mostra a versão: "DultPães — Caixa e Gestão — versão 0.3.1". O número vem do `app/Cargo.toml` e acompanha sozinho as próximas versões.
+
 ## 11/11/2026: versão 0.3.0, fotos dos produtos
 
 - **Foto opcional no cadastro de produto:** escolher, trocar ou tirar. Aceita JPG, PNG, WebP e BMP. A foto é reduzida e guardada dentro do banco, então entra nas cópias de segurança.

@@ -1366,7 +1366,8 @@ fn main() -> eframe::Result<()> {
     }
 
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("DultPães — Caixa e Gestão")
+        // A versão vem do Cargo.toml: muda sozinha a cada versão nova.
+        .with_title(concat!("DultPães — Caixa e Gestão — versão ", env!("CARGO_PKG_VERSION")))
         .with_min_inner_size([1100.0, 640.0])
         .with_icon(Arc::new(icone()));
     if shot.is_none() {
