@@ -31,6 +31,8 @@ O **programa** fica em outro lugar (`%LOCALAPPDATA%\Programs\DultPaes`). Desinst
 - Ficam as **30 cópias automáticas mais recentes**. As mais antigas são apagadas sozinhas.
 - A cópia é feita com `VACUUM INTO` do SQLite, que gera uma cópia íntegra mesmo com o banco em uso.
 
+As **fotos dos produtos** ficam dentro do `padaria.db`. Por isso entram em todas as cópias, e não há pasta de fotos para copiar à parte. Com muitas fotos, cada cópia fica um pouco maior: algo como 2 a 4 MB a mais para 100 produtos com foto.
+
 ## Cópias manuais
 
 - Em **Ajustes → Fazer cópia de segurança agora** é criada a pasta `copias\manual-AAAA-MM-DD_HH-MM-SS`.

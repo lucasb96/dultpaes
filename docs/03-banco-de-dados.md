@@ -31,6 +31,7 @@ erDiagram
     produtos ||--o{ venda_itens : "vendido em"
     produtos ||--o{ perdas : "perdido em"
     produtos |o--o{ encomenda_itens : "pedido em"
+    produtos ||--o| produto_fotos : "foto de"
     encomendas ||--|{ encomenda_itens : "tem"
     encomendas ||--o{ encomenda_pagamentos : "recebeu"
 
@@ -99,6 +100,15 @@ As tabelas `config` e `caixa_movimentos` não se ligam às outras.
 | `controla_estoque` | INTEGER | `0` = feito na hora, sem contagem |
 | `ativo` | INTEGER | `0` = excluído (continua para o histórico) |
 | `codigo` | TEXT | Código de barras ou código curto; vazio = sem código |
+
+### `produto_fotos`
+
+| Coluna | Tipo | Descrição |
+| --- | --- | --- |
+| `produto_id` | INTEGER (PK) | → `produtos.id` |
+| `imagem` | BLOB | A foto em JPEG, já reduzida (até 320 × 320 pixels) |
+
+Só os produtos que têm foto aparecem aqui. A tabela é separada de `produtos` para a foto só ser regravada quando ela muda. *(Tabela nova, da versão 0.3.0. Em bancos antigos é criada vazia ao abrir.)*
 
 ### `clientes` (fiado)
 
@@ -271,6 +281,7 @@ Ao abrir o banco, `atualizar_esquema`:
 | --- | --- | --- |
 | `vendas.usuario_id` | Usuários e senhas | vazio |
 | `vendas.partes` | Pagamento dividido | `''` (pagamento numa forma) |
+| tabela `produto_fotos` | Fotos dos produtos | tabela vazia (nenhum produto com foto) |
 | `clientes.limite` | Limite de crédito | `0` (sem limite) |
 
 3. Grava `user_version = 2`.

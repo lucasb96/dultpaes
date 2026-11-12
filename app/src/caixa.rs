@@ -479,18 +479,24 @@ impl App {
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         let largura = ui.available_width();
-                        let w_card = 156.0;
+                        // Com fotos na lista, os cartões ficam mais largos e mais altos (todos
+                        // iguais), para o nome caber ao lado da foto.
+                        let com_fotos = lista.iter().any(|p| self.dados.foto(p.id).is_some());
+                        let w_card = if com_fotos { 190.0 } else { 156.0 };
                         let esp = 10.0;
                         let colunas = (((largura + esp) / (w_card + esp)).floor() as usize).max(1);
                         let w = (largura - esp * (colunas as f32 - 1.0)) / colunas as f32 - 0.5;
                         if lista.is_empty() {
                             ui.label(RichText::new("Nenhum produto encontrado.").color(CINZA));
                         }
+                        let h = if com_fotos { 100.0 } else { 84.0 };
                         for linha in lista.chunks(colunas) {
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = esp;
                                 for p in linha {
-                                    if cartao_produto(ui, p, w, cor(self.dados.cor_categoria(&p.categoria))) {
+                                    let foto = self.fotos_tex.do_produto(ui.ctx(), &self.dados, p.id);
+                                    let base = cor(self.dados.cor_categoria(&p.categoria));
+                                    if cartao_produto(ui, p, Vec2::new(w, h), base, foto.as_ref()) {
                                         clicado = Some(p.id);
                                     }
                                 }
@@ -608,6 +614,14 @@ impl App {
         ui.separator();
 
         let mut remover = None;
+        // Fotos dos itens da venda (a coluna só aparece se algum item tem foto).
+        let ctx = ui.ctx().clone();
+        let com_fotos = self.carrinho.iter().any(|it| self.dados.foto(it.produto_id).is_some());
+        let fotos: Vec<Option<egui::TextureHandle>> = self
+            .carrinho
+            .iter()
+            .map(|it| self.fotos_tex.do_produto(&ctx, &self.dados, it.produto_id))
+            .collect();
         egui::ScrollArea::vertical()
             .id_salt("itens")
             // A lista de itens fica com o que sobra depois dos totais e do pagamento.
@@ -627,14 +641,22 @@ impl App {
                 }
                 for (i, it) in self.carrinho.iter_mut().enumerate() {
                     ui.horizontal(|ui| {
+                        if com_fotos {
+                            let (quadro, _) = ui.allocate_exact_size(Vec2::splat(44.0), Sense::hover());
+                            if let Some(t) = fotos.get(i).and_then(|f| f.as_ref()) {
+                                crate::fotos::desenhar_foto(ui.painter(), quadro, t, true);
+                            }
+                        }
                         ui.vertical(|ui| {
-                            ui.set_width(165.0);
+                            ui.set_width(if com_fotos { 126.0 } else { 165.0 });
                             ui.label(RichText::new(&it.nome).strong());
                             let linha = match it.unidade {
+                                // Com a foto ao lado sobra menos largura: sem o "/kg" no fim.
                                 Unidade::Kg => format!(
-                                    "{} kg × {}/kg",
+                                    "{} kg × {}{}",
                                     peso_txt(it.qtd),
-                                    brl(it.preco_unit)
+                                    brl(it.preco_unit),
+                                    if com_fotos { "" } else { "/kg" }
                                 ),
                                 Unidade::Un => format!(
                                     "{} × {}",
@@ -944,9 +966,14 @@ impl App {
 }
 
 /// Desenha um cartão de produto clicável. Retorna true se foi clicado.
-fn cartao_produto(ui: &mut egui::Ui, p: &Produto, w: f32, base: Color32) -> bool {
-    let h = 84.0;
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::click());
+fn cartao_produto(
+    ui: &mut egui::Ui,
+    p: &Produto,
+    tam: Vec2,
+    base: Color32,
+    foto: Option<&egui::TextureHandle>,
+) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(tam, Sense::click());
     let fundo = if resp.is_pointer_button_down_on() {
         DOURADO
     } else if resp.hovered() {
@@ -966,7 +993,27 @@ fn cartao_produto(ui: &mut egui::Ui, p: &Produto, w: f32, base: Color32) -> bool
         Stroke::new(1.0_f32, BORDA),
         StrokeKind::Inside,
     );
-    let galley = pint.layout(p.nome.clone(), FontId::proportional(15.0), TEXTO, w - 20.0);
+    // A foto fica no canto de cima, à direita; o nome ocupa o resto da largura.
+    let lado_foto = 68.0;
+    let mut largura_nome = tam.x - 20.0;
+    if let Some(t) = foto {
+        let quadro = egui::Rect::from_min_size(
+            rect.right_top() + Vec2::new(-lado_foto - 7.0, 7.0),
+            Vec2::splat(lado_foto),
+        );
+        crate::fotos::desenhar_foto(pint, quadro, t, true);
+        largura_nome -= lado_foto + 6.0;
+    }
+    // Nomes compridos são cortados com "…" para não cobrir o preço.
+    let mut nome = egui::text::LayoutJob::simple(
+        p.nome.clone(),
+        FontId::proportional(15.0),
+        TEXTO,
+        largura_nome,
+    );
+    nome.wrap.max_rows = (((tam.y - 36.0) / 19.0).floor() as usize).max(1);
+    nome.wrap.overflow_character = Some('…');
+    let galley = pint.layout_job(nome);
     pint.galley(rect.left_top() + Vec2::new(10.0, 8.0), galley, TEXTO);
     pint.text(
         rect.left_bottom() + Vec2::new(10.0, -8.0),
@@ -991,6 +1038,15 @@ fn cartao_produto(ui: &mut egui::Ui, p: &Produto, w: f32, base: Color32) -> bool
         "Clique para adicionar à venda"
     };
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(dica)
+        .on_hover_ui(|ui| {
+            // Passando o mouse: a foto inteira, maior.
+            if let Some(t) = foto {
+                let tam = t.size_vec2();
+                let k = (220.0 / tam.x.max(tam.y)).min(1.0);
+                ui.image(egui::load::SizedTexture::new(t.id(), tam * k));
+                ui.label(RichText::new(&p.nome).strong());
+            }
+            ui.label(dica);
+        })
         .clicked()
 }

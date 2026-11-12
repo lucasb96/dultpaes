@@ -6,6 +6,16 @@ O que mudou em cada etapa, da mais recente para a mais antiga. Ao entregar uma v
 
 ---
 
+## 11/11/2026: versão 0.3.0, fotos dos produtos
+
+- **Foto opcional no cadastro de produto:** escolher, trocar ou tirar. Aceita JPG, PNG, WebP e BMP. A foto é reduzida e guardada dentro do banco, então entra nas cópias de segurança.
+  - Banco: tabela nova `produto_fotos`.
+- **No caixa:** a foto aparece no cartão do produto, maior ao parar o mouse em cima, e na lista da venda ao lado de cada item.
+- **Foto pela internet:** ao cadastrar um código de barras novo, a foto da embalagem vem do Open Food Facts junto com o nome. Em produtos já cadastrados, há o botão "Buscar foto na internet".
+- O cadastro de produto ganhou rolagem, para caber em telas baixas.
+- Dependências: a biblioteca `image` passou a abrir também JPEG, WebP e BMP.
+- Testes novos: preparar a foto e gravar, trocar, tirar, copiar e restaurar no banco.
+
 ## 09/11/2026: versão 0.2.0, importar nota fiscal e nome pela internet
 
 - Documentação atualizada:

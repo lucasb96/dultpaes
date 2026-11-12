@@ -2,7 +2,7 @@
 
 O DultPães é um programa para Windows que cuida do dia a dia de uma padaria: vendas no balcão, produtos e estoque, encomendas, fiado, caixa, relatórios, usuários e auditoria. Ele funciona sem internet. Tudo fica num banco de dados SQLite no próprio computador.
 
-A internet só é usada para uma coisa, e só se estiver disponível: buscar o nome de um produto novo pelo código de barras no Open Food Facts. Detalhes em [05](05-seguranca-e-auditoria.md#acesso-à-internet).
+A internet só é usada para uma coisa, e só se estiver disponível: buscar o nome e a foto de um produto pelo código de barras no Open Food Facts. Detalhes em [05](05-seguranca-e-auditoria.md#acesso-à-internet).
 
 Este é o documento geral. Cada assunto tem o seu documento, listado abaixo.
 
@@ -46,8 +46,8 @@ flowchart LR
 
 | Tela | Quem acessa | Para que serve |
 | --- | --- | --- |
-| **Caixa** | Todos | Vender no balcão: produtos por unidade ou por quilo, leitor de código de barras, desconto em R$ ou %, pagamento numa forma ou dividido, fiado |
-| **Produtos** | Todos | Preços, custos, margem, estoque, estoque mínimo, código de barras (com o nome buscado na internet), entrada de produção, perdas e sobras, **importar a nota fiscal (XML) do fornecedor** |
+| **Caixa** | Todos | Vender no balcão: produtos por unidade ou por quilo (com a foto, quando houver), leitor de código de barras, desconto em R$ ou %, pagamento numa forma ou dividido, fiado |
+| **Produtos** | Todos | Preços, custos, margem, estoque, estoque mínimo, **foto opcional**, código de barras (com o nome buscado na internet), entrada de produção, perdas e sobras, **importar a nota fiscal (XML) do fornecedor** |
 | **Encomendas** | Todos | Pedidos com data e hora de entrega, itens, sinal, taxa de entrega, situação, agenda de produção, PDF e WhatsApp para o cliente |
 | **Fiado** | Todos (o limite de crédito só o administrador muda) | Contas de clientes, pagamentos, limite de crédito, contas atrasadas, cobrança pelo WhatsApp |
 | **Relatório** | Todos | Vendas por dia, semana, mês ou período; formas de pagamento; conferência da gaveta; lucro; perdas; vendas por hora; comparação com o período anterior; PDF e Excel |
@@ -110,7 +110,7 @@ um-aplicativo-desktop-windows-para\
 | **Lucro bruto** | Receita das vendas menos o custo dos produtos vendidos (só dos que têm custo cadastrado). |
 | **NF-e / XML da nota** | Nota fiscal eletrônica. O fornecedor manda o arquivo `.xml` por e-mail ou pelo portal dele. O DultPães lê esse arquivo para cadastrar produtos e dar entrada no estoque. |
 | **Chave de acesso** | Número de 44 dígitos que identifica cada NF-e. É usado para avisar quando a mesma nota é importada duas vezes. |
-| **Open Food Facts** | Base de dados gratuita e aberta de produtos alimentícios, consultada pelo código de barras para sugerir o nome de um produto novo. |
+| **Open Food Facts** | Base de dados gratuita e aberta de produtos alimentícios, consultada pelo código de barras para sugerir o nome e a foto de um produto. |
 | **Pagamento dividido** | Uma venda paga em mais de uma forma (ex.: parte em dinheiro, parte no Pix). |
 | **Administrador** | Usuário que acessa tudo, inclusive Ajustes e Auditoria. |
 | **Caixa (usuário)** | Usuário comum: usa todas as telas, menos Ajustes e Auditoria. |

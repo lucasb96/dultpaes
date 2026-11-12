@@ -6,8 +6,9 @@
 
 use chrono::{Datelike, Local, NaiveDate, NaiveDateTime, Timelike};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// Categorias que vêm prontas num programa novo (depois, o administrador muda em Ajustes).
 pub const CATEGORIAS: [&str; 6] = [
@@ -784,6 +785,12 @@ pub struct Dados {
     /// Vendas novas ou alteradas que ainda não foram gravadas no banco.
     #[serde(skip)]
     pub vendas_alteradas: BTreeSet<u32>,
+    /// Foto de cada produto que tem foto (JPEG já reduzido; veja `fotos.rs`).
+    #[serde(skip)]
+    pub fotos: HashMap<u32, Arc<Vec<u8>>>,
+    /// Produtos cuja foto mudou (posta, trocada ou tirada) e ainda não foi gravada.
+    #[serde(skip)]
+    pub fotos_alteradas: BTreeSet<u32>,
     /// O que já está gravado no banco (para gravar só o que mudou).
     #[serde(skip)]
     pub gravado: crate::banco::Gravado,
@@ -815,6 +822,8 @@ impl Default for Dados {
             auditoria_gravada: 0,
             vendas: vec![],
             vendas_alteradas: BTreeSet::new(),
+            fotos: HashMap::new(),
+            fotos_alteradas: BTreeSet::new(),
             gravado: Default::default(),
         }
     }
@@ -1018,6 +1027,26 @@ impl Dados {
             }
         }
         None
+    }
+
+    /// Foto do produto, se ele tiver.
+    pub fn foto(&self, produto_id: u32) -> Option<&Arc<Vec<u8>>> {
+        self.fotos.get(&produto_id)
+    }
+
+    /// Põe, troca (Some) ou tira (None) a foto de um produto.
+    pub fn definir_foto(&mut self, produto_id: u32, foto: Option<Arc<Vec<u8>>>) {
+        match foto {
+            Some(f) => {
+                self.fotos.insert(produto_id, f);
+            }
+            None => {
+                if self.fotos.remove(&produto_id).is_none() {
+                    return;
+                }
+            }
+        }
+        self.fotos_alteradas.insert(produto_id);
     }
 
     pub fn registrar_venda(&mut self, v: Venda) {
@@ -1242,6 +1271,8 @@ impl Dados {
     pub fn zerar_tudo(&mut self) {
         self.zerar_movimento();
         self.produtos.clear();
+        self.fotos.clear();
+        self.fotos_alteradas.clear();
         self.clientes.clear();
     }
 
@@ -1706,6 +1737,44 @@ mod testes {
         assert!(lido.vendas.iter().find(|v| v.id == 60).unwrap().partes.is_empty());
         assert_eq!(lido.cliente(50).unwrap().limite, 40.0);
         assert_eq!(lido.desconto_max_pct, 7.5);
+        let _ = std::fs::remove_dir_all(&pasta);
+    }
+
+    #[test]
+    fn fotos_gravam_trocam_e_somem_do_banco() {
+        let pasta = pasta_teste("fotos");
+        let mut d = Dados::exemplo_inicial();
+        let (a, b) = (d.produtos[0].id, d.produtos[1].id);
+        d.definir_foto(a, Some(Arc::new(vec![1, 2, 3])));
+        d.definir_foto(b, Some(Arc::new(vec![9; 5000])));
+        d.salvar_em(&pasta).unwrap();
+        assert!(d.fotos_alteradas.is_empty());
+
+        // Lê de novo: as duas fotos voltam iguais.
+        let mut lido = Dados::carregar_de(&pasta).dados;
+        assert_eq!(lido.foto(a).map(|f| f.to_vec()), Some(vec![1, 2, 3]));
+        assert_eq!(lido.foto(b).map(|f| f.len()), Some(5000));
+
+        // Troca uma e tira a outra (gravação só do que mudou).
+        lido.definir_foto(a, Some(Arc::new(vec![7, 7])));
+        lido.definir_foto(b, None);
+        lido.definir_foto(b, None); // tirar de novo não faz nada
+        assert_eq!(lido.fotos_alteradas.len(), 2);
+        lido.salvar_em(&pasta).unwrap();
+        let mut lido = Dados::carregar_de(&pasta).dados;
+        assert_eq!(lido.foto(a).map(|f| f.to_vec()), Some(vec![7, 7]));
+        assert!(lido.foto(b).is_none());
+
+        // A cópia de segurança leva as fotos; zerar tudo apaga; restaurar traz de volta.
+        let copia = lido.copia_seguranca_em(&pasta).unwrap();
+        lido.zerar_tudo();
+        lido.salvar_tudo_em(&pasta).unwrap();
+        assert!(Dados::carregar_de(&pasta).dados.fotos.is_empty());
+        let da_copia = crate::banco::ler_copia(&copia).unwrap();
+        lido.restaurar_de(da_copia);
+        lido.salvar_tudo_em(&pasta).unwrap();
+        let fim = Dados::carregar_de(&pasta).dados;
+        assert_eq!(fim.foto(a).map(|f| f.to_vec()), Some(vec![7, 7]));
         let _ = std::fs::remove_dir_all(&pasta);
     }
 

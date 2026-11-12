@@ -731,9 +731,41 @@ impl App {
 // ======================================================================
 
 /// Consulta em andamento (roda numa thread para a tela não travar).
+/// O que o Open Food Facts devolveu para um código de barras.
+#[derive(Debug, Default, PartialEq)]
+pub struct Achado {
+    pub nome: Option<String>,
+    /// Foto da frente da embalagem, já reduzida e em JPEG (veja `fotos::preparar_foto`).
+    pub foto: Option<Vec<u8>>,
+}
+
 pub struct Consulta {
     pub codigo: String,
-    pub rx: mpsc::Receiver<Result<Option<String>, String>>,
+    /// Produto que estava aberto no cadastro quando a busca começou (None = produto novo).
+    pub produto: Option<u32>,
+    pub rx: mpsc::Receiver<Result<Achado, String>>,
+}
+
+/// Maior foto que se baixa da internet (as do Open Food Facts têm bem menos que isto).
+const MAX_FOTO_INTERNET: u64 = 8 * 1024 * 1024;
+
+/// Endereço da foto da frente da embalagem. Só aceita endereços https do próprio
+/// Open Food Facts (a resposta não pode mandar o programa buscar em outro lugar).
+pub fn foto_off(json: &serde_json::Value) -> Option<String> {
+    if json.get("status").and_then(|s| s.as_i64()) != Some(1) {
+        return None;
+    }
+    let p = json.get("product")?;
+    ["image_front_url", "image_url"]
+        .iter()
+        .filter_map(|k| p.get(*k).and_then(|v| v.as_str()))
+        .map(str::trim)
+        .find(|u| {
+            u.strip_prefix("https://")
+                .and_then(|resto| resto.split('/').next())
+                .is_some_and(|host| host == "openfoodfacts.org" || host.ends_with(".openfoodfacts.org"))
+        })
+        .map(String::from)
 }
 
 /// Monta o nome a partir da resposta do Open Food Facts: nome + marca + quantidade.
@@ -772,9 +804,9 @@ pub fn nome_off(json: &serde_json::Value) -> Option<String> {
     Some(nome)
 }
 
-fn consultar_off(codigo: &str) -> Result<Option<String>, String> {
+fn agente_off() -> ureq::Agent {
     use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
-    let agente: ureq::Agent = ureq::Agent::config_builder()
+    ureq::Agent::config_builder()
         .tls_config(
             TlsConfig::builder()
                 .provider(TlsProvider::NativeTls)
@@ -785,26 +817,50 @@ fn consultar_off(codigo: &str) -> Result<Option<String>, String> {
         .user_agent(concat!("DultPaes/", env!("CARGO_PKG_VERSION"), " (app de padaria)"))
         .http_status_as_error(false)
         .build()
-        .into();
+        .into()
+}
+
+/// Baixa a foto e deixa no formato do programa. Qualquer problema: fica sem foto.
+fn baixar_foto(agente: &ureq::Agent, url: &str) -> Option<Vec<u8>> {
+    let mut resp = agente.get(url).call().ok()?;
+    if resp.status().as_u16() != 200 {
+        return None;
+    }
+    let bytes = resp
+        .body_mut()
+        .with_config()
+        .limit(MAX_FOTO_INTERNET)
+        .read_to_vec()
+        .ok()?;
+    crate::fotos::preparar_foto(&bytes).ok()
+}
+
+fn consultar_off(codigo: &str) -> Result<Achado, String> {
+    let agente = agente_off();
     let url = format!(
         "https://world.openfoodfacts.org/api/v2/product/{codigo}.json\
-         ?fields=product_name,product_name_pt,generic_name_pt,brands,quantity"
+         ?fields=product_name,product_name_pt,generic_name_pt,brands,quantity,\
+         image_front_url,image_url"
     );
     let mut resp = agente.get(&url).call().map_err(|e| e.to_string())?;
     let status = resp.status().as_u16();
     if status == 404 {
-        return Ok(None);
+        return Ok(Achado::default());
     }
     if status != 200 {
         return Err(format!("o serviço respondeu {status}"));
     }
     let texto = resp.body_mut().read_to_string().map_err(|e| e.to_string())?;
     let json: serde_json::Value = serde_json::from_str(&texto).map_err(|e| e.to_string())?;
-    Ok(nome_off(&json))
+    Ok(Achado {
+        nome: nome_off(&json),
+        foto: foto_off(&json).and_then(|u| baixar_foto(&agente, &u)),
+    })
 }
 
 impl App {
-    /// Começa a buscar o nome do código no Open Food Facts (sem travar a tela).
+    /// Começa a buscar o nome e a foto do código no Open Food Facts (sem travar a tela).
+    /// O resultado vai para o produto que está aberto no cadastro agora.
     pub fn buscar_na_internet(&mut self, codigo: &str) {
         let codigo = limpar_codigo(codigo);
         if self.demo || !gtin_valido(&codigo) {
@@ -815,7 +871,7 @@ impl App {
         std::thread::spawn(move || {
             let _ = tx.send(consultar_off(&c));
         });
-        self.consulta = Some(Consulta { codigo, rx });
+        self.consulta = Some(Consulta { codigo, produto: self.prod_sel, rx });
     }
 
     /// Chamada a cada quadro: aplica a resposta quando ela chega.
@@ -831,29 +887,61 @@ impl App {
             }
             Err(mpsc::TryRecvError::Disconnected) => Err("a consulta parou".into()),
         };
-        let codigo = c.codigo.clone();
+        let (codigo, produto) = (c.codigo.clone(), c.produto);
         self.consulta = None;
-        // Só preenche se o formulário ainda é o do produto novo com este código.
-        let mesmo = self.prod_sel.is_none() && limpar_codigo(&self.form_prod.codigo) == codigo;
+        // Só preenche se o cadastro ainda está no mesmo produto e com este código.
+        let mesmo = self.prod_sel == produto && limpar_codigo(&self.form_prod.codigo) == codigo;
         if !mesmo {
             return;
         }
         match res {
-            Ok(Some(nome)) => {
-                if self.form_prod.nome.trim().is_empty() {
-                    self.form_prod.nome = nome.clone();
+            Ok(achado) => {
+                // Nunca troca o que a pessoa já digitou ou escolheu.
+                let mut nome_posto = None;
+                if let Some(nome) = achado.nome {
+                    if self.form_prod.nome.trim().is_empty() {
+                        self.form_prod.nome = nome.clone();
+                        nome_posto = Some(nome);
+                    }
                 }
-                self.avisar(
-                    format!("Encontrado na internet: {nome}. Confira o nome e informe o preço."),
-                    true,
-                );
+                let mut foto_posta = false;
+                if let Some(foto) = achado.foto {
+                    if self.form_prod.foto.is_none() {
+                        self.form_prod.foto = Some(std::sync::Arc::new(foto));
+                        self.form_prod.foto_mudou = true;
+                        foto_posta = true;
+                    }
+                }
+                let novo = produto.is_none();
+                match (nome_posto, foto_posta) {
+                    (Some(nome), true) => self.avisar(
+                        format!("Encontrado na internet: {nome}, com foto. Confira e informe o preço."),
+                        true,
+                    ),
+                    (Some(nome), false) => self.avisar(
+                        format!("Encontrado na internet: {nome}. Confira o nome e informe o preço."),
+                        true,
+                    ),
+                    (None, true) => self.avisar(
+                        "Foto encontrada na internet. Confira e clique em Salvar para gravar.",
+                        true,
+                    ),
+                    (None, false) if novo && self.form_prod.nome.trim().is_empty() => self.avisar(
+                        format!("Código {codigo} não está no Open Food Facts: preencha o nome."),
+                        true,
+                    ),
+                    (None, false) => self.avisar(
+                        format!("Não achei foto do código {codigo} no Open Food Facts."),
+                        true,
+                    ),
+                }
             }
-            Ok(None) => self.avisar(
-                format!("Código {codigo} não está no Open Food Facts: preencha o nome."),
-                true,
-            ),
             Err(_) => self.avisar(
-                "Não deu para consultar a internet agora. Preencha o nome à mão.",
+                if produto.is_none() {
+                    "Não deu para consultar a internet agora. Preencha o nome à mão."
+                } else {
+                    "Não deu para consultar a internet agora."
+                },
                 false,
             ),
         }
@@ -919,6 +1007,16 @@ mod testes {
         assert_eq!(nome_off(&j).as_deref(), Some("Biscoito Recheado Marca X 140 g"));
         let j: serde_json::Value = serde_json::from_str(r#"{"status":0}"#).unwrap();
         assert_eq!(nome_off(&j), None);
+
+        // Foto: só endereços https do próprio Open Food Facts.
+        let com = |url: &str| serde_json::json!({"status": 1, "product": {"image_front_url": url}});
+        let boa = "https://images.openfoodfacts.org/images/products/301/front_pt.400.jpg";
+        assert_eq!(foto_off(&com(boa)).as_deref(), Some(boa));
+        assert_eq!(foto_off(&com("http://images.openfoodfacts.org/a.jpg")), None);
+        assert_eq!(foto_off(&com("https://exemplo.com/openfoodfacts.org/a.jpg")), None);
+        assert_eq!(foto_off(&com("https://openfoodfacts.org.exemplo.com/a.jpg")), None);
+        assert_eq!(foto_off(&serde_json::json!({"status": 0, "product": {"image_front_url": boa}})), None);
+        assert_eq!(foto_off(&serde_json::json!({"status": 1, "product": {}})), None);
     }
 
     #[test]
@@ -965,9 +1063,13 @@ mod testes {
     #[test]
     #[ignore]
     fn consulta_o_open_food_facts() {
-        let nome = consultar_off("3017620422003").unwrap();
-        println!("achou: {nome:?}");
-        assert!(nome.is_some_and(|n| sem_acento(&n).contains("nutella")));
-        assert_eq!(consultar_off("7890000000007").unwrap(), None);
+        let achado = consultar_off("3017620422003").unwrap();
+        println!("achou: {:?}, foto de {:?} bytes", achado.nome, achado.foto.as_ref().map(|f| f.len()));
+        assert!(achado.nome.is_some_and(|n| sem_acento(&n).contains("nutella")));
+        // A foto veio, é um JPEG e já está reduzida.
+        let foto = achado.foto.expect("sem foto");
+        let img = image::load_from_memory(&foto).unwrap();
+        assert!(img.width() <= crate::fotos::LADO_FOTO && img.height() <= crate::fotos::LADO_FOTO);
+        assert_eq!(consultar_off("7890000000007").unwrap(), Achado::default());
     }
 }

@@ -37,6 +37,8 @@ CREATE TABLE IF NOT EXISTS produtos (
     unidade TEXT NOT NULL, preco REAL NOT NULL, custo REAL NOT NULL,
     estoque REAL NOT NULL, estoque_minimo REAL NOT NULL,
     controla_estoque INTEGER NOT NULL, ativo INTEGER NOT NULL, codigo TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS produto_fotos (
+    produto_id INTEGER PRIMARY KEY, imagem BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS clientes (
     id INTEGER PRIMARY KEY, nome TEXT NOT NULL, telefone TEXT NOT NULL,
     saldo_devedor REAL NOT NULL, limite REAL NOT NULL DEFAULT 0);
@@ -267,6 +269,11 @@ fn ler_tudo(con: &Connection) -> rusqlite::Result<Dados> {
                 codigo: r.get(10)?,
             })
         })?
+        .collect::<rusqlite::Result<_>>()?;
+
+    let mut st = con.prepare("SELECT produto_id, imagem FROM produto_fotos")?;
+    d.fotos = st
+        .query_map([], |r| Ok((r.get::<_, u32>(0)?, std::sync::Arc::new(r.get::<_, Vec<u8>>(1)?))))?
         .collect::<rusqlite::Result<_>>()?;
 
     let mut st =
@@ -766,6 +773,29 @@ fn escrever(con: &mut Connection, d: &Dados, tudo: bool) -> rusqlite::Result<Gra
         )?;
     }
 
+    // Fotos: só as que mudaram (são grandes; não vale comparar todas).
+    let gravar_foto = |id: &u32, f: &Vec<u8>| {
+        tx.execute(
+            "INSERT OR REPLACE INTO produto_fotos (produto_id, imagem) VALUES (?1, ?2)",
+            params![id, f],
+        )
+    };
+    if tudo {
+        for (id, f) in &d.fotos {
+            gravar_foto(id, f)?;
+        }
+    } else {
+        for id in &d.fotos_alteradas {
+            match d.fotos.get(id) {
+                Some(f) => {
+                    gravar_foto(id, f)?;
+                }
+                None => {
+                    tx.execute("DELETE FROM produto_fotos WHERE produto_id = ?1", [id])?;
+                }
+            }
+        }
+    }
     // Vendas: só as novas ou alteradas (são muitas; não vale comparar todas).
     if tudo {
         for v in &d.vendas {
@@ -794,6 +824,7 @@ pub fn salvar(d: &mut Dados, pasta: &Path) -> Result<(), String> {
     let depois = escrever(&mut con, d, false).map_err(|e| e.to_string())?;
     d.gravado = depois;
     d.vendas_alteradas.clear();
+    d.fotos_alteradas.clear();
     d.auditoria_gravada = d.auditoria.len();
     Ok(())
 }
@@ -814,6 +845,7 @@ pub fn salvar_completo(d: &mut Dados, pasta: &Path) -> Result<(), String> {
             Ok(()) => {
                 d.gravado = depois;
                 d.vendas_alteradas.clear();
+                d.fotos_alteradas.clear();
     d.auditoria_gravada = d.auditoria.len();
                 return Ok(());
             }

@@ -71,7 +71,7 @@ Tudo o que muda dados é anotado em `auditoria`: data e hora, usuário (o nome *
 | **Entrada** | Entrar, sair, senha errada | "Tentativa de entrar com senha errada (usuário "maria")" |
 | **Venda** | Venda finalizada | "Venda nº 32: R$ 24,00 (Dinheiro R$ 20,00 + Pix R$ 4,00, desconto R$ 1,00): 4 Sonho de creme" |
 | **Venda cancelada** | Cancelamento | "Cancelou a venda nº 30 de 07/11/2026 08:35 (R$ 28,00, feita por Lucas): ..." |
-| **Produto** | Criar, alterar, excluir produto | "Alterou Pão francês: preço R$ 16,50 para R$ 16,90" |
+| **Produto** | Criar, alterar, excluir produto; pôr, trocar ou tirar a foto | "Alterou Pão francês: preço R$ 16,50 para R$ 16,90; foto adicionada" |
 | **Estoque** | Entrada de produção | "Entrada de 40 un em Pão de queijo (estoque agora 69)" |
 | **Perda** | Lançar ou desfazer perdas | "Lançou perdas (sobrou): 0,8 kg Pão francês" |
 | **Nota fiscal** | Importar o XML da NF-e do fornecedor | "Importou a NF-e nº 1234 de Distribuidora Exemplo (chave 3526…). Cadastrou: …. Entrada em: Leite integral 1L +24 un" |
@@ -87,16 +87,19 @@ Na tela **Auditoria** dá para filtrar por período, usuário, ação e texto, e
 
 ## Acesso à internet
 
-O DultPães funciona **sem internet**. A internet é usada para uma única coisa: **buscar o nome de um produto novo pelo código de barras** no [Open Food Facts](https://world.openfoodfacts.org), uma base de dados gratuita e aberta de alimentos.
+O DultPães funciona **sem internet**. A internet é usada para uma única coisa: **buscar o nome e a foto de um produto pelo código de barras** no [Open Food Facts](https://world.openfoodfacts.org), uma base de dados gratuita e aberta de alimentos.
 
 | | |
 | --- | --- |
-| **Quando** | Ao começar o cadastro de um código de barras novo (tela Produtos ou aviso do caixa), ou pelo botão "Buscar nome na internet" |
-| **O que é enviado** | Só o **código de barras** do produto, numa consulta HTTPS a `world.openfoodfacts.org` |
+| **Quando** | Ao começar o cadastro de um código de barras novo (tela Produtos ou aviso do caixa), ou pelos botões "Buscar nome e foto na internet" e "Buscar foto na internet" |
+| **O que é enviado** | Só o **código de barras** do produto, numa consulta HTTPS a `world.openfoodfacts.org`. Se o produto tiver foto, o programa baixa a imagem, também por HTTPS, de um endereço do próprio Open Food Facts. |
 | **Identificação** | O programa se apresenta como `DultPaes/<versão> (app de padaria)`. Não envia nome da padaria, usuário, e-mail, valores, vendas nem clientes. |
-| **O que volta** | Nome, marca e quantidade da embalagem. Servem só para **sugerir** o nome no formulário. |
+| **O que volta** | Nome, marca, quantidade da embalagem e a foto da frente. Servem só para **sugerir** o nome e a foto no formulário. Nada é gravado antes de a pessoa clicar em Salvar. |
+| **Proteção** | A foto só é baixada de endereços `https` do Open Food Facts, com limite de 8 MB. A imagem é aberta e regravada pelo programa, e não é guardada como veio. |
 | **Sem internet** | A consulta desiste em até 10 segundos e mostra "Não deu para consultar a internet agora". Nada mais muda. |
 | **Segurança da conexão** | HTTPS com os certificados do próprio Windows |
+
+As fotos do Open Food Facts são enviadas por voluntários e têm licença aberta (Creative Commons). Para usar dentro do programa da padaria isso não traz obrigação nenhuma.
 
 Os dados da padaria nunca saem do computador por esse caminho. O XML de notas fiscais é lido do disco e **não é enviado** a lugar nenhum.
 

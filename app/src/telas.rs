@@ -156,6 +156,8 @@ impl App {
                 } else {
                     String::new()
                 },
+                foto: self.dados.foto(p.id).cloned(),
+                foto_mudou: false,
             },
             None => FormProduto::novo(self.dados.primeira_categoria()),
         };
@@ -216,9 +218,18 @@ impl App {
         };
         let unidade = if f.kg { Unidade::Kg } else { Unidade::Un };
         let categoria = f.categoria.clone();
+        let foto = f.foto.clone();
+        let foto_mudou = f.foto_mudou;
         match self.prod_sel {
             Some(id) => {
                 let mut mudou = None;
+                // O que aconteceu com a foto (para a auditoria).
+                let sobre_foto = match (foto_mudou, self.dados.foto(id).is_some(), foto.is_some()) {
+                    (true, false, true) => Some("foto adicionada"),
+                    (true, true, true) => Some("foto trocada"),
+                    (true, true, false) => Some("foto removida"),
+                    _ => None,
+                };
                 if let Some(p) = self.dados.produto_mut(id) {
                     let antes = p.clone();
                     p.nome = nome;
@@ -230,9 +241,13 @@ impl App {
                     p.controla_estoque = controla;
                     p.estoque = estoque;
                     p.estoque_min = minimo;
-                    let dif = diferencas_produto(&antes, p);
+                    let mut dif = diferencas_produto(&antes, p);
+                    dif.extend(sobre_foto.map(String::from));
                     if !dif.is_empty() {
                         mudou = Some(format!("Alterou {}: {}", antes.nome, dif.join("; ")));
+                    }
+                    if sobre_foto.is_some() {
+                        self.dados.definir_foto(id, foto);
                     }
                 }
                 if let Some(m) = mudou {
@@ -256,11 +271,15 @@ impl App {
                     codigo,
                 });
                 self.prod_sel = Some(id);
+                let com_foto = foto.is_some();
+                if com_foto {
+                    self.dados.definir_foto(id, foto);
+                }
                 if let Some(p) = self.dados.produto(id).cloned() {
                     self.auditar(
                         "Produto",
                         format!(
-                            "Cadastrou {} ({}/{}{})",
+                            "Cadastrou {} ({}/{}{}{})",
                             p.nome,
                             brl(p.preco),
                             p.unidade.sigla(),
@@ -268,294 +287,306 @@ impl App {
                                 format!(", estoque {}", qtd_txt(p.estoque, p.unidade))
                             } else {
                                 String::new()
-                            }
+                            },
+                            if com_foto { ", com foto" } else { "" }
                         ),
                     );
                 }
                 self.avisar("Produto cadastrado.", true);
             }
         }
+        self.form_prod.foto_mudou = false;
         self.salvar();
     }
 
     pub fn tela_produtos(&mut self, ctx: &egui::Context) {
         egui::SidePanel::right("form_prod")
-            .exact_width(350.0)
+            .exact_width(364.0)
             .resizable(false)
             .frame(painel_lateral())
             .show(ctx, |ui| {
-                titulo(
-                    ui,
-                    if self.prod_sel.is_some() {
-                        "Editar produto"
-                    } else {
-                        "Novo produto"
-                    },
-                );
-                ui.add_space(6.0);
-                egui::Grid::new("gprod")
-                    .num_columns(2)
-                    .spacing([10.0, 9.0])
+                // Com rolagem: em telas baixas o formulário (agora com a foto) não cabe inteiro.
+                egui::ScrollArea::vertical()
+                    .id_salt("form_prod_rolagem")
+                    .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        ui.label("Nome");
-                        let r = ui.add(
-                            egui::TextEdit::singleline(&mut self.form_prod.nome).margin(MARGEM_CAMPO)
-                                .desired_width(200.0),
-                        );
-                        if std::mem::take(&mut self.focar_nome_prod) {
-                            r.request_focus();
-                        }
-                        ui.end_row();
-                        ui.label("Código");
-                        let r = ui.add(
-                            egui::TextEdit::singleline(&mut self.form_prod.codigo).margin(MARGEM_CAMPO)
-                                .hint_text("bipe ou digite (opcional)")
-                                .desired_width(200.0),
-                        )
-                        .on_hover_text(
-                            "Clique aqui e passe o leitor no código de barras da embalagem. \
-                             Para itens sem código (pães, salgados), pode criar um código curto, \
-                             como 10, para digitar no caixa.",
-                        );
-                        // Produto novo com código de barras: Enter (ou o leitor) busca o nome.
-                        let cod = limpar_codigo(&self.form_prod.codigo);
-                        let pode_buscar = self.prod_sel.is_none() && crate::nfe::gtin_valido(&cod);
-                        if pode_buscar
-                            && r.lost_focus()
-                            && ui.input(|i| i.key_pressed(egui::Key::Enter))
-                            && self.form_prod.nome.trim().is_empty()
-                        {
-                            self.buscar_na_internet(&cod);
-                        }
-                        ui.end_row();
-                        if self.consulta.is_some() {
-                            ui.label("");
-                            ui.horizontal(|ui| {
-                                ui.spinner();
-                                ui.label(
-                                    RichText::new("Buscando o nome na internet…").color(CINZA).size(12.5),
-                                );
-                            });
+                    titulo(
+                        ui,
+                        if self.prod_sel.is_some() {
+                            "Editar produto"
+                        } else {
+                            "Novo produto"
+                        },
+                    );
+                    ui.add_space(6.0);
+                    egui::Grid::new("gprod")
+                        .num_columns(2)
+                        .spacing([10.0, 9.0])
+                        .show(ui, |ui| {
+                            ui.label("Nome");
+                            let r = ui.add(
+                                egui::TextEdit::singleline(&mut self.form_prod.nome).margin(MARGEM_CAMPO)
+                                    .desired_width(200.0),
+                            );
+                            if std::mem::take(&mut self.focar_nome_prod) {
+                                r.request_focus();
+                            }
                             ui.end_row();
-                        } else if pode_buscar {
-                            ui.label("");
-                            if ui
-                                .small_button("Buscar nome na internet")
-                                .on_hover_text(
-                                    "Procura este código de barras no Open Food Facts \
-                                     (base gratuita de produtos alimentícios)",
-                                )
-                                .clicked()
+                            ui.label("Código");
+                            let r = ui.add(
+                                egui::TextEdit::singleline(&mut self.form_prod.codigo).margin(MARGEM_CAMPO)
+                                    .hint_text("bipe ou digite (opcional)")
+                                    .desired_width(200.0),
+                            )
+                            .on_hover_text(
+                                "Clique aqui e passe o leitor no código de barras da embalagem. \
+                                 Para itens sem código (pães, salgados), pode criar um código curto, \
+                                 como 10, para digitar no caixa.",
+                            );
+                            // Produto novo com código de barras: Enter (ou o leitor) busca o nome e a foto.
+                            let cod = limpar_codigo(&self.form_prod.codigo);
+                            let pode_buscar = self.prod_sel.is_none() && crate::nfe::gtin_valido(&cod);
+                            if pode_buscar
+                                && r.lost_focus()
+                                && ui.input(|i| i.key_pressed(egui::Key::Enter))
+                                && self.form_prod.nome.trim().is_empty()
                             {
                                 self.buscar_na_internet(&cod);
                             }
                             ui.end_row();
-                        }
-                        ui.label("Categoria");
-                        egui::ComboBox::from_id_salt("cat_prod")
-                            .selected_text(self.form_prod.categoria.clone())
-                            .width(200.0)
-                            .show_ui(ui, |ui| {
-                                for c in self.dados.nomes_categorias() {
-                                    let rotulo = c.clone();
-                                    ui.selectable_value(&mut self.form_prod.categoria, c, rotulo);
+                            if self.consulta.is_some() {
+                                ui.label("");
+                                ui.horizontal(|ui| {
+                                    ui.spinner();
+                                    ui.label(
+                                        RichText::new("Buscando na internet…").color(CINZA).size(12.5),
+                                    );
+                                });
+                                ui.end_row();
+                            } else if pode_buscar {
+                                ui.label("");
+                                if ui
+                                    .small_button("Buscar nome e foto na internet")
+                                    .on_hover_text(
+                                        "Procura este código de barras no Open Food Facts \
+                                         (base gratuita de produtos alimentícios)",
+                                    )
+                                    .clicked()
+                                {
+                                    self.buscar_na_internet(&cod);
                                 }
+                                ui.end_row();
+                            }
+                            ui.label("Categoria");
+                            egui::ComboBox::from_id_salt("cat_prod")
+                                .selected_text(self.form_prod.categoria.clone())
+                                .width(200.0)
+                                .show_ui(ui, |ui| {
+                                    for c in self.dados.nomes_categorias() {
+                                        let rotulo = c.clone();
+                                        ui.selectable_value(&mut self.form_prod.categoria, c, rotulo);
+                                    }
+                                });
+                            ui.end_row();
+                            ui.label("Vendido por");
+                            ui.horizontal(|ui| {
+                                ui.radio_value(&mut self.form_prod.kg, false, "Unidade");
+                                ui.radio_value(&mut self.form_prod.kg, true, "Quilo");
                             });
-                        ui.end_row();
-                        ui.label("Vendido por");
-                        ui.horizontal(|ui| {
-                            ui.radio_value(&mut self.form_prod.kg, false, "Unidade");
-                            ui.radio_value(&mut self.form_prod.kg, true, "Quilo");
-                        });
-                        ui.end_row();
-                        ui.label("Preço (R$)");
-                        ui.add(
-                            egui::TextEdit::singleline(&mut self.form_prod.preco).margin(MARGEM_CAMPO)
-                                .hint_text("0,00")
-                                .desired_width(100.0),
-                        );
-                        ui.end_row();
-                        ui.label("Custo (R$)");
-                        ui.vertical(|ui| {
+                            ui.end_row();
+                            ui.label("Preço (R$)");
                             ui.add(
-                                egui::TextEdit::singleline(&mut self.form_prod.custo).margin(MARGEM_CAMPO)
+                                egui::TextEdit::singleline(&mut self.form_prod.preco).margin(MARGEM_CAMPO)
                                     .hint_text("0,00")
                                     .desired_width(100.0),
-                            )
-                            .on_hover_text(
-                                "Quanto custa fazer ou comprar uma unidade (ou um quilo): \
-                                 ingredientes, embalagem. Serve para calcular o lucro.",
                             );
-                            let preco = ler_num(&self.form_prod.preco).unwrap_or(0.0);
-                            match ler_num(&self.form_prod.custo).filter(|c| *c > 0.004) {
-                                Some(c) if preco > 0.004 => {
-                                    let m = (preco - c) / preco;
-                                    let cor = if m < 0.0 {
-                                        VERMELHO
-                                    } else if m < 0.2 {
-                                        Color32::from_rgb(200, 120, 20)
-                                    } else {
-                                        VERDE
-                                    };
-                                    ui.label(
-                                        RichText::new(format!(
-                                            "Lucro de {} por {} ({:.0}%)",
-                                            brl(preco - c),
-                                            if self.form_prod.kg { "quilo" } else { "unidade" },
-                                            m * 100.0
-                                        ))
-                                        .color(cor)
-                                        .size(12.5),
-                                    );
+                            ui.end_row();
+                            ui.label("Custo (R$)");
+                            ui.vertical(|ui| {
+                                ui.add(
+                                    egui::TextEdit::singleline(&mut self.form_prod.custo).margin(MARGEM_CAMPO)
+                                        .hint_text("0,00")
+                                        .desired_width(100.0),
+                                )
+                                .on_hover_text(
+                                    "Quanto custa fazer ou comprar uma unidade (ou um quilo): \
+                                     ingredientes, embalagem. Serve para calcular o lucro.",
+                                );
+                                let preco = ler_num(&self.form_prod.preco).unwrap_or(0.0);
+                                match ler_num(&self.form_prod.custo).filter(|c| *c > 0.004) {
+                                    Some(c) if preco > 0.004 => {
+                                        let m = (preco - c) / preco;
+                                        let cor = if m < 0.0 {
+                                            VERMELHO
+                                        } else if m < 0.2 {
+                                            Color32::from_rgb(200, 120, 20)
+                                        } else {
+                                            VERDE
+                                        };
+                                        ui.label(
+                                            RichText::new(format!(
+                                                "Lucro de {} por {} ({:.0}%)",
+                                                brl(preco - c),
+                                                if self.form_prod.kg { "quilo" } else { "unidade" },
+                                                m * 100.0
+                                            ))
+                                            .color(cor)
+                                            .size(12.5),
+                                        );
+                                    }
+                                    _ => {
+                                        ui.label(
+                                            RichText::new("Opcional: serve para calcular o lucro")
+                                                .color(CINZA)
+                                                .size(12.0),
+                                        );
+                                    }
                                 }
-                                _ => {
-                                    ui.label(
-                                        RichText::new("Opcional: serve para calcular o lucro")
-                                            .color(CINZA)
-                                            .size(12.0),
-                                    );
-                                }
+                            });
+                            ui.end_row();
+                            ui.label("Estoque");
+                            ui.checkbox(&mut self.form_prod.controla, "Controlar estoque")
+                                .on_hover_text(
+                                    "Desmarque para itens feitos na hora, como café e pão na chapa: \
+                                     eles não têm contagem de estoque.",
+                                );
+                            ui.end_row();
+                            if self.form_prod.controla {
+                                ui.label("Estoque atual");
+                                ui.add(
+                                    egui::TextEdit::singleline(&mut self.form_prod.estoque).margin(MARGEM_CAMPO)
+                                        .hint_text("0")
+                                        .desired_width(100.0),
+                                );
+                                ui.end_row();
+                                ui.label("Estoque mínimo");
+                                ui.add(
+                                    egui::TextEdit::singleline(&mut self.form_prod.minimo).margin(MARGEM_CAMPO)
+                                        .hint_text("0")
+                                        .desired_width(100.0),
+                                )
+                                .on_hover_text("Quando o estoque chegar a este valor, o app avisa");
+                                ui.end_row();
                             }
                         });
-                        ui.end_row();
-                        ui.label("Estoque");
-                        ui.checkbox(&mut self.form_prod.controla, "Controlar estoque")
-                            .on_hover_text(
-                                "Desmarque para itens feitos na hora, como café e pão na chapa: \
-                                 eles não têm contagem de estoque.",
-                            );
-                        ui.end_row();
-                        if self.form_prod.controla {
-                            ui.label("Estoque atual");
-                            ui.add(
-                                egui::TextEdit::singleline(&mut self.form_prod.estoque).margin(MARGEM_CAMPO)
-                                    .hint_text("0")
-                                    .desired_width(100.0),
-                            );
-                            ui.end_row();
-                            ui.label("Estoque mínimo");
-                            ui.add(
-                                egui::TextEdit::singleline(&mut self.form_prod.minimo).margin(MARGEM_CAMPO)
-                                    .hint_text("0")
-                                    .desired_width(100.0),
+                    if !self.form_prod.controla {
+                        ui.label(
+                            RichText::new(
+                                "Sem contagem de estoque: bom para café, pão na chapa e outros itens \
+                                 feitos na hora.",
                             )
-                            .on_hover_text("Quando o estoque chegar a este valor, o app avisa");
-                            ui.end_row();
-                        }
-                    });
-                if !self.form_prod.controla {
-                    ui.label(
-                        RichText::new(
-                            "Sem contagem de estoque: bom para café, pão na chapa e outros itens \
-                             feitos na hora.",
-                        )
-                        .size(12.5)
-                        .color(CINZA),
-                    );
-                }
-                ui.add_space(10.0);
-                let mut salvar = false;
-                let mut novo = false;
-                let mut excluir = None;
-                ui.horizontal(|ui| {
-                    if ui
-                        .add(botao_cor("Salvar", VERDE).min_size(Vec2::new(100.0, 34.0)))
-                        .clicked()
-                    {
-                        salvar = true;
-                    }
-                    if ui.button("Novo").clicked() {
-                        novo = true;
-                    }
-                    if let Some(id) = self.prod_sel {
-                        if botao_confirmar(
-                            ui,
-                            &mut self.confirmando,
-                            format!("produto-{id}"),
-                            "Excluir",
-                            "Excluir mesmo?",
-                            false,
-                        ) {
-                            excluir = Some(id);
-                        }
-                    }
-                });
-                if salvar {
-                    self.salvar_produto();
-                }
-                if novo {
-                    self.carregar_form_produto(None);
-                }
-                if let Some(id) = excluir {
-                    let mut nome = String::new();
-                    if let Some(p) = self.dados.produto_mut(id) {
-                        p.ativo = false;
-                        nome = p.nome.clone();
-                    }
-                    self.auditar("Produto", format!("Excluiu {nome} do catálogo"));
-                    self.salvar();
-                    self.carregar_form_produto(None);
-                    self.avisar("Produto removido do catálogo.", true);
-                }
-
-                let sel = self
-                    .prod_sel
-                    .filter(|id| self.dados.produto(*id).is_some_and(|p| p.controla_estoque));
-                if let Some(id) = sel {
-                    ui.add_space(16.0);
-                    ui.separator();
-                    ui.add_space(6.0);
-                    ui.label(
-                        RichText::new("Entrada de estoque / produção")
-                            .strong()
-                            .color(MARROM),
-                    );
-                    ui.label(
-                        RichText::new("Some ao estoque o que saiu do forno ou chegou do fornecedor.")
                             .size(12.5)
                             .color(CINZA),
-                    );
-                    let mut lancar = false;
-                    ui.horizontal(|ui| {
-                        let r = ui.add(
-                            egui::TextEdit::singleline(&mut self.entrada_txt).margin(MARGEM_CAMPO)
-                                .hint_text("quantidade")
-                                .desired_width(100.0),
                         );
-                        if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                            lancar = true;
+                    }
+                    ui.add_space(8.0);
+                    self.campo_foto(ui);
+                    ui.add_space(10.0);
+                    let mut salvar = false;
+                    let mut novo = false;
+                    let mut excluir = None;
+                    ui.horizontal(|ui| {
+                        if ui
+                            .add(botao_cor("Salvar", VERDE).min_size(Vec2::new(100.0, 34.0)))
+                            .clicked()
+                        {
+                            salvar = true;
                         }
-                        if ui.add(botao_cor("Lançar entrada", AZUL)).clicked() {
-                            lancar = true;
+                        if ui.button("Novo").clicked() {
+                            novo = true;
+                        }
+                        if let Some(id) = self.prod_sel {
+                            if botao_confirmar(
+                                ui,
+                                &mut self.confirmando,
+                                format!("produto-{id}"),
+                                "Excluir",
+                                "Excluir mesmo?",
+                                false,
+                            ) {
+                                excluir = Some(id);
+                            }
                         }
                     });
-                    if lancar {
-                        match ler_num(&self.entrada_txt).filter(|q| *q > 0.0) {
-                            Some(q) => {
-                                let mut info = None;
-                                if let Some(p) = self.dados.produto_mut(id) {
-                                    p.repor_estoque(q);
-                                    info = Some((p.nome.clone(), qtd_txt(p.estoque, p.unidade), p.unidade));
-                                }
-                                if let Some((nome, est, un)) = info {
-                                    self.auditar(
-                                        "Estoque",
-                                        format!(
-                                            "Entrada de {} {} em {nome} (estoque agora {est})",
-                                            qtd_txt(q, un),
-                                            un.sigla()
-                                        ),
-                                    );
-                                    self.form_prod.estoque = est.clone();
-                                    self.avisar(format!("{nome}: estoque agora é {est}"), true);
-                                }
-                                self.entrada_txt.clear();
-                                self.salvar();
+                    if salvar {
+                        self.salvar_produto();
+                    }
+                    if novo {
+                        self.carregar_form_produto(None);
+                    }
+                    if let Some(id) = excluir {
+                        let mut nome = String::new();
+                        if let Some(p) = self.dados.produto_mut(id) {
+                            p.ativo = false;
+                            nome = p.nome.clone();
+                        }
+                        // Produto fora do catálogo não precisa mais da foto.
+                        self.dados.definir_foto(id, None);
+                        self.auditar("Produto", format!("Excluiu {nome} do catálogo"));
+                        self.salvar();
+                        self.carregar_form_produto(None);
+                        self.avisar("Produto removido do catálogo.", true);
+                    }
+
+                    let sel = self
+                        .prod_sel
+                        .filter(|id| self.dados.produto(*id).is_some_and(|p| p.controla_estoque));
+                    if let Some(id) = sel {
+                        ui.add_space(16.0);
+                        ui.separator();
+                        ui.add_space(6.0);
+                        ui.label(
+                            RichText::new("Entrada de estoque / produção")
+                                .strong()
+                                .color(MARROM),
+                        );
+                        ui.label(
+                            RichText::new("Some ao estoque o que saiu do forno ou chegou do fornecedor.")
+                                .size(12.5)
+                                .color(CINZA),
+                        );
+                        let mut lancar = false;
+                        ui.horizontal(|ui| {
+                            let r = ui.add(
+                                egui::TextEdit::singleline(&mut self.entrada_txt).margin(MARGEM_CAMPO)
+                                    .hint_text("quantidade")
+                                    .desired_width(100.0),
+                            );
+                            if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                                lancar = true;
                             }
-                            None => self.avisar("Digite uma quantidade válida.", false),
+                            if ui.add(botao_cor("Lançar entrada", AZUL)).clicked() {
+                                lancar = true;
+                            }
+                        });
+                        if lancar {
+                            match ler_num(&self.entrada_txt).filter(|q| *q > 0.0) {
+                                Some(q) => {
+                                    let mut info = None;
+                                    if let Some(p) = self.dados.produto_mut(id) {
+                                        p.repor_estoque(q);
+                                        info = Some((p.nome.clone(), qtd_txt(p.estoque, p.unidade), p.unidade));
+                                    }
+                                    if let Some((nome, est, un)) = info {
+                                        self.auditar(
+                                            "Estoque",
+                                            format!(
+                                                "Entrada de {} {} em {nome} (estoque agora {est})",
+                                                qtd_txt(q, un),
+                                                un.sigla()
+                                            ),
+                                        );
+                                        self.form_prod.estoque = est.clone();
+                                        self.avisar(format!("{nome}: estoque agora é {est}"), true);
+                                    }
+                                    self.entrada_txt.clear();
+                                    self.salvar();
+                                }
+                                None => self.avisar("Digite uma quantidade válida.", false),
+                            }
                         }
                     }
-                }
+                    });
             });
 
         egui::CentralPanel::default()
@@ -2603,6 +2634,18 @@ pub fn dados_demo() -> Dados {
     });
     if let Some(p) = d.produtos.iter_mut().find(|p| p.nome == "Refrigerante lata") {
         p.estoque = 6.0;
+    }
+    // Algumas "fotos" desenhadas, para as capturas mostrarem produtos com e sem foto.
+    for (nome, cor, largura, altura) in [
+        ("Pão francês", [214, 150, 70], 0.82, 0.48),
+        ("Pão de queijo", [236, 196, 110], 0.62, 0.58),
+        ("Sonho de creme", [228, 170, 100], 0.70, 0.62),
+        ("Coxinha", [222, 140, 50], 0.56, 0.68),
+        ("Bolo de fubá inteiro", [240, 200, 90], 0.80, 0.66),
+    ] {
+        if let Some(id) = d.produtos.iter().find(|p| p.nome == nome).map(|p| p.id) {
+            d.definir_foto(id, Some(crate::fotos::foto_demo(cor, largura, altura)));
+        }
     }
     // Encomendas: uma para hoje (sinal pago ontem) e uma para amanhã (sinal pago hoje).
     let juliana = d.novo_id();

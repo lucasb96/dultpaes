@@ -1,20 +1,20 @@
 # DultPães: Caixa e Gestão
 
-Programa para Windows que cuida do dia a dia de uma padaria: vendas no balcão, produtos e estoque, encomendas, fiado, caixa, relatórios, usuários e auditoria. Funciona sem internet (a internet só é usada, se houver, para buscar o nome de um produto pelo código de barras). Os dados ficam num banco SQLite no próprio computador.
+Programa para Windows que cuida do dia a dia de uma padaria: vendas no balcão, produtos e estoque, encomendas, fiado, caixa, relatórios, usuários e auditoria. Funciona sem internet (a internet só é usada, se houver, para buscar o nome e a foto de um produto pelo código de barras). Os dados ficam num banco SQLite no próprio computador.
 
 ![Caixa](docs/imagens/caixa.png)
 
 ## O que faz
 
 - **Caixa:**
-  - produtos por unidade ou por quilo e leitor de código de barras;
+  - produtos por unidade ou por quilo, com foto (opcional), e leitor de código de barras;
   - desconto em R$ ou %, com limite para quem não é administrador;
   - pagamento numa forma ou dividido (dinheiro, Pix, débito, crédito, fiado), com troco;
   - F2 para finalizar.
 - **Produtos:**
-  - preço, custo e margem, estoque mínimo, categorias com cores, entrada de produção, perdas e sobras;
+  - preço, custo e margem, estoque mínimo, foto opcional, categorias com cores, entrada de produção, perdas e sobras;
   - **importar a nota fiscal (XML da NF-e) do fornecedor:** cadastra os produtos e dá entrada no estoque com o custo da nota;
-  - nome de produto novo buscado pelo código de barras no Open Food Facts.
+  - nome e foto de produto novo buscados pelo código de barras no Open Food Facts.
 - **Encomendas:** itens, sinal, taxa de entrega, situação, agenda de produção, PDF e WhatsApp para o cliente.
 - **Fiado:** contas de clientes, limite de crédito, contas atrasadas, cobrança pelo WhatsApp.
 - **Relatório:**

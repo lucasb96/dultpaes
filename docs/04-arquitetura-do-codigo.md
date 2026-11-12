@@ -22,7 +22,8 @@ Um programa Rust com interface **egui** (redesenhada a cada quadro). Ele guarda 
 | `encomendas.rs` | ~1.040 | Tela de encomendas: formulário, cartões, receber, PDF, WhatsApp |
 | `agenda.rs` | ~390 | Agenda de encomendas (semana/mês) com a produção do dia |
 | `perdas.rs` | ~330 | Janela de perdas e sobras |
-| `nfe.rs` | ~980 | Importar a NF-e do fornecedor: leitura do XML (`ler_nfe`), ligação com os produtos (`preparar`), conferência e gravação (`importar`), janela; nome de código novo pelo Open Food Facts (`buscar_na_internet`, numa thread) |
+| `fotos.rs` | ~310 | Fotos dos produtos: preparar a imagem escolhida (`preparar_foto`), texturas já abertas (`CacheFotos`), desenho (`desenhar_foto`), campo "Foto" do cadastro |
+| `nfe.rs` | ~980 | Importar a NF-e do fornecedor: leitura do XML (`ler_nfe`), ligação com os produtos (`preparar`), conferência e gravação (`importar`), janela; nome e foto de um código de barras pelo Open Food Facts (`buscar_na_internet`, numa thread) |
 | `relatorio.rs` | ~2.010 | Cálculo do relatório (`Resumo`), PDF do relatório e da encomenda, planilha Excel, períodos e comparação |
 | `usuarios.rs` | ~1.000 | Tela de entrada, primeiro acesso, recuperação de senha, aviso de Caps Lock, cartão de usuários e "Zerar dados" |
 | `auditoria.rs` | ~540 | Tela de auditoria (filtros, Excel) e "Restaurar uma cópia" |
@@ -73,6 +74,13 @@ sequenceDiagram
 2. Depois do desenho, aplica a ação: valida, altera `Dados`, chama `self.auditar(...)`, `self.salvar()` e `self.avisar(msg, ok)`.
 3. Em caso de erro, `avisar(..., false)` mostra o aviso vermelho e **nada é alterado**. Valide tudo antes de mexer em `Dados`.
 
+### Fotos na tela
+
+- As fotos ficam em `Dados.fotos`, como os bytes do JPEG dentro de um `Arc`.
+- Para desenhar, `CacheFotos` (em `App.fotos_tex`) abre o JPEG e guarda a textura do egui.
+- A textura vale enquanto o `Arc` for o mesmo (`Arc::ptr_eq`). Trocar a foto, restaurar uma cópia ou zerar os dados cria outro `Arc`, e a textura é refeita sozinha, sem precisar avisar o cache.
+- No máximo 6 fotos são abertas por quadro, para a tela não engasgar ao abrir o caixa com muitos produtos. As outras aparecem nos quadros seguintes.
+
 ### Tarefas em segundo plano
 
 A interface nunca pode esperar a internet. A consulta ao Open Food Facts (`nfe.rs`) funciona assim:
@@ -90,6 +98,7 @@ Siga o mesmo padrão para qualquer outra tarefa demorada (rede, arquivos grandes
 
 - **Configurações:** todas são regravadas a cada vez (são poucas).
 - **Produtos, clientes, encomendas, pagamentos, movimentos, perdas e usuários:** cada linha tem uma "marca", um *hash* do conteúdo serializado (`marca`, `Gravado`). Só grava as linhas cuja marca mudou e **apaga do banco** as que sumiram da memória (`sincronizar`).
+- **Fotos dos produtos:** são grandes, então ficam fora da comparação por marca. Só gravam (ou apagam) as fotos dos produtos listados em `Dados.fotos_alteradas`. Sempre mude a foto por `dados.definir_foto(id, ...)`, que já marca.
 - **Vendas:** são muitas, então não são comparadas uma a uma. Só gravam as vendas listadas em `Dados.vendas_alteradas`.
   > **Regra importante:** quem alterar uma venda que já existe (cancelar, por exemplo) **precisa** chamar `dados.venda_alterada(id)`. Venda nova entra por `dados.registrar_venda(v)`, que já marca.
 - **Auditoria:** só acrescenta as linhas novas (`auditoria_gravada`).
@@ -177,7 +186,7 @@ cd app
 cargo test --release
 ```
 
-São **24 testes**, a maioria em `modelo.rs`, mais um que consulta a internet de verdade e só roda com `cargo test --release -- --ignored`:
+São **27 testes**, a maioria em `modelo.rs`, mais um que consulta a internet de verdade e só roda com `cargo test --release -- --ignored`:
 
 - leitura de números, pesos e moeda;
 - código de barras, link do WhatsApp, produção do dia das encomendas;
@@ -188,7 +197,8 @@ São **24 testes**, a maioria em `modelo.rs`, mais um que consulta a internet de
 - categorias;
 - pagamento dividido, limite de crédito e "devendo desde";
 - nota fiscal: leitura do XML, código de barras (dígito verificador), custo com desconto e impostos, importação (cadastra, dá entrada, recusa sem mudar nada, avisa nota repetida);
-- nome montado a partir da resposta do Open Food Facts.
+- nome montado a partir da resposta do Open Food Facts, e o endereço da foto (só aceita https do próprio serviço);
+- fotos: reduzir e converter (PNG, JPG, BMP, transparência, arquivo que não é imagem); gravar, trocar e tirar no banco; cópia, zerar e restaurar.
 
 O instalador tem mais **3 testes** (`cd instalador && cargo test --release`), entre eles a criação real de um atalho com acento numa pasta temporária.
 
@@ -205,7 +215,7 @@ Os testes usam pastas temporárias (`pasta_teste`) e nunca tocam nos dados reais
 | `argon2`, `getrandom` | Resumo de senhas, código de recuperação |
 | `rust_xlsxwriter` | Planilhas Excel |
 | `rfd` | Janela "Salvar como" do Windows |
-| `image` | Salvar as capturas de tela em PNG |
+| `image` (png, jpeg, webp, bmp) | Abrir e reduzir as fotos dos produtos; salvar as capturas de tela em PNG |
 | `roxmltree` | Ler o XML da NF-e |
 | `ureq` (native-tls) | Consultar o Open Food Facts (HTTPS pelo próprio Windows) |
 

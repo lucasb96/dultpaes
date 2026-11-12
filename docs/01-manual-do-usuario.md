@@ -31,6 +31,7 @@ Para quem usa o DultPães no balcão e para o administrador. As telas de **Ajust
 ### Pôr produtos na venda
 
 - **Clique no cartão do produto.** Os botões de categoria (Todos, Pães...) filtram os cartões.
+- **Fotos:** produtos com foto mostram a foto no cartão. Parando o mouse em cima do cartão, a foto aparece maior. Depois de posto na venda (pelo clique ou pelo leitor), o item aparece na lista com a foto ao lado, para conferir se é o produto certo.
 - **Busca:** digite parte do nome (pode ser sem acento) e aperte **Enter** para pôr o primeiro da lista.
 - **Leitor de código de barras:** é só passar o produto. Se nenhum campo estiver selecionado, a leitura vai sozinha para a busca. Se o código não estiver cadastrado, o programa avisa e oferece cadastrar.
 - **Quantidade:** digite antes de clicar no produto (ex.: 6) para pôr várias unidades de uma vez.
@@ -72,9 +73,17 @@ Para quem usa o DultPães no balcão e para o administrador. As telas de **Ajust
 - O **lucro e a margem** aparecem embaixo do custo, enquanto você digita.
 - **Novo** limpa o formulário para cadastrar outro produto. **Excluir** tira o produto da venda (o histórico das vendas antigas continua).
 - **Buscar nome ou bipar código:** filtra a lista. Com o leitor, **Enter** abre o produto daquele código ou, se o código for novo, começa o cadastro já com ele.
-- **Nome pela internet:** ao começar o cadastro de um código de barras novo, o programa procura o nome no **Open Food Facts** (base gratuita de alimentos) e preenche sozinho. Confira o nome e informe o preço. Se não achar, ou se estiver sem internet, é só digitar. O botão **Buscar nome na internet**, embaixo do código, faz a busca de novo.
+- **Nome e foto pela internet:** ao começar o cadastro de um código de barras novo, o programa procura o produto no **Open Food Facts** (base gratuita de alimentos) e preenche sozinho o nome e a foto da embalagem. Confira e informe o preço. Se não achar, ou se estiver sem internet, é só digitar. O botão **Buscar nome e foto na internet**, embaixo do código, faz a busca de novo.
 - **Categorias e Só estoque baixo:** os botões acima da tabela filtram por categoria; **Só estoque baixo** mostra só o que precisa repor (selo vermelho **Repor**).
 - **Entrada de estoque / produção:** com o produto aberto, digite a quantidade que saiu do forno ou chegou do fornecedor e clique em **Lançar entrada**.
+- **Foto (opcional):** no cadastro, embaixo do estoque.
+  1. Clique em **Escolher foto…** e escolha uma imagem do computador (JPG, PNG, WebP ou BMP). Pode ser uma foto tirada com o celular e passada para o computador.
+  2. A foto aparece na prévia. Clique em **Salvar** para gravar.
+  3. Para mudar, use **Trocar foto…**. Para ficar sem foto, **Tirar a foto** e depois **Salvar**.
+  4. Num produto já cadastrado, com código de barras e sem foto, aparece também **Buscar foto na internet**, que procura a foto da embalagem no Open Food Facts. Costuma achar produtos industrializados (refrigerante, leite, biscoito). Para pães e doces feitos na padaria, use uma foto sua.
+
+  A foto aparece no caixa: no cartão do produto e na lista da venda. Produtos sem foto continuam funcionando como antes.
+
 - **Perdas e sobras:** abre uma janela para lançar o que saiu do estoque sem ser vendido.
   1. Escolha o motivo: Sobrou, Estragou ou venceu, Queimou ou caiu, Consumo da equipe.
   2. Digite a quantidade em cada produto.

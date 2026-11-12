@@ -32,6 +32,28 @@ O que o programa faz em cada situação. Serve para conferir se o comportamento 
 - **Código de barras:** fica só com letras e números (`limpar_codigo`) e é procurado entre os produtos ativos (`produto_por_codigo`). Na busca, um texto só com números é tratado como código (`parece_codigo`).
 - **Entrada pela nota fiscal e nome pela internet:** ver a [seção 12](#12-nota-fiscal-do-fornecedor-e-nome-pela-internet).
 
+### Fotos dos produtos
+
+O código está em `app/src/fotos.rs`.
+
+- **A foto é opcional.** Um produto sem foto funciona igual em todas as telas.
+- **Ao escolher a imagem** (`preparar_foto`):
+  - são aceitos JPG, PNG, WebP e BMP, de até 40 MB;
+  - fotos de celular que vêm "deitadas" são desviradas (pela orientação gravada no arquivo);
+  - a imagem é reduzida para caber em 320 × 320 pixels, mantendo a proporção. Imagens menores ficam do tamanho que vieram;
+  - fundo transparente vira branco;
+  - o resultado é gravado em JPEG (qualidade 85). Cada foto costuma ocupar de 15 a 40 KB.
+- **O arquivo original não é usado depois.** Pode ser apagado ou movido: a foto fica guardada dentro do banco.
+- **Só vale ao salvar:** escolher, trocar ou tirar a foto muda só o formulário. A mudança é gravada quando a pessoa clica em **Salvar**.
+- **Auditoria:** entra no registro do produto como "foto adicionada", "foto trocada" ou "foto removida". Num produto novo, "com foto".
+- **Excluir o produto** apaga a foto dele.
+- **No caixa:**
+  - se algum produto da lista tem foto, todos os cartões ficam um pouco maiores, para ficarem iguais;
+  - nos cartões e na lista da venda, a foto preenche um quadrado e as sobras são cortadas pelo centro;
+  - parando o mouse no cartão, a foto aparece inteira e maior.
+- **Cópias de segurança, zerar e restaurar:** as fotos vão junto com o banco. "Zerar tudo" apaga as fotos com os produtos. "Zerar movimento" não mexe nelas.
+- **Venda:** a venda guarda o nome e o preço do dia, mas **não** guarda a foto. A lista da venda mostra a foto atual do produto.
+
 ## 3. Categorias
 
 - A lista é editável pelo administrador em Ajustes (`categorias.rs`, `Dados::criar_categoria` e seguintes). Cada categoria tem **nome** e **cor** (uma das 12 cores claras da paleta).
@@ -247,17 +269,24 @@ O código está em `app/src/nfe.rs`.
 - **Auditoria:** fica um registro com o assunto **Nota fiscal**, com o número, o fornecedor, a **chave**, os produtos cadastrados e as entradas. É esse registro que permite avisar quando a mesma nota é aberta de novo.
 - A importação **não cria vendas nem pagamentos**. Ela mexe só em produtos e estoque, então não aparece no faturamento do relatório.
 
-### 12.4 Nome pela internet (`buscar_na_internet`)
+### 12.4 Nome e foto pela internet (`buscar_na_internet`)
 
-- **Quando busca:** ao começar o cadastro de um **código de barras novo**, seja pela tela Produtos ou pelo aviso "código não cadastrado" do caixa. A busca também roda pelo botão **Buscar nome na internet**.
+- **Quando busca:** ao começar o cadastro de um **código de barras novo**, seja pela tela Produtos ou pelo aviso "código não cadastrado" do caixa. A busca também roda pelo botão **Buscar nome e foto na internet**. Num produto já cadastrado, com código válido e sem foto, há o botão **Buscar foto na internet**.
 - **Só para códigos válidos**, e nunca no modo de demonstração.
 - **Como consulta:** `https://world.openfoodfacts.org/api/v2/product/<código>.json`, em segundo plano. A tela não trava. O limite é de **10 segundos**.
 - **Nome montado** (`nome_off`):
   - o nome em português (`product_name_pt`) ou, na falta dele, o nome geral ou a descrição genérica;
   - mais a primeira marca, se ela ainda não estiver no nome;
   - mais a quantidade da embalagem (o sinal ℮ é tirado), se ainda não estiver no nome.
-- **Só preenche o nome** se o formulário ainda for o do mesmo produto novo e se o nome estiver vazio. O que a pessoa já digitou nunca é apagado.
+- **Foto** (`foto_off`, `baixar_foto`):
+  - é a foto da frente da embalagem (`image_front_url` ou, na falta dela, `image_url`);
+  - o endereço só é aceito se for **https** e do próprio Open Food Facts (`openfoodfacts.org` ou um subdomínio dele). Qualquer outro endereço é ignorado;
+  - o arquivo baixado tem limite de 8 MB e passa pelo mesmo preparo das fotos escolhidas à mão (reduzir e gravar em JPEG);
+  - se a foto falhar por qualquer motivo, o nome é preenchido assim mesmo.
+- **Só preenche** se o cadastro ainda estiver no mesmo produto e com o mesmo código. O nome só entra se estiver vazio, e a foto só entra se o formulário estiver sem foto. O que a pessoa já digitou ou escolheu nunca é trocado.
+- **A foto só é gravada ao clicar em Salvar**, como qualquer outra foto.
 - **Respostas:**
-  - achou: "Encontrado na internet: ..." (confira o nome e informe o preço);
+  - achou: "Encontrado na internet: ..." (confira e informe o preço), dizendo quando veio com foto;
+  - achou só a foto (produto já cadastrado): "Foto encontrada na internet";
   - não achou: aviso para preencher à mão;
   - sem internet ou erro: aviso para preencher à mão. Nada mais muda.

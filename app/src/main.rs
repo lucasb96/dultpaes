@@ -5,6 +5,7 @@ mod caixa;
 mod calendario;
 mod categorias;
 mod encomendas;
+mod fotos;
 mod icone_desenho;
 mod agenda;
 mod auditoria;
@@ -85,6 +86,10 @@ pub struct FormProduto {
     pub controla: bool,
     pub estoque: String,
     pub minimo: String,
+    /// Foto no formulário (só vai para o produto ao salvar).
+    pub foto: Option<Arc<Vec<u8>>>,
+    /// A foto do formulário é diferente da que está gravada.
+    pub foto_mudou: bool,
 }
 
 impl FormProduto {
@@ -194,6 +199,8 @@ pub struct App {
     /// Código bipado no caixa que não está cadastrado (oferece cadastrar).
     pub cod_desconhecido: Option<String>,
     /// Nota fiscal (XML) aberta para importar.
+    /// Fotos dos produtos já abertas para desenhar.
+    pub fotos_tex: fotos::CacheFotos,
     pub importacao: Option<nfe::Importacao>,
     /// Busca do nome de um código no Open Food Facts em andamento.
     pub consulta: Option<nfe::Consulta>,
@@ -344,6 +351,7 @@ impl App {
             desc_max_txt: None,
             focar_nome_prod: false,
             cod_desconhecido: None,
+            fotos_tex: Default::default(),
             importacao: None,
             consulta: None,
             form_enc: FormEncomenda::nova(),
